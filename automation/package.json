@@ -1,0 +1,33 @@
+{
+  "name": "tron-mpp-sdk-automation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Automated system (ST) and system integration (SIT) tests for the TRON MPP SDK, traced to the SYS requirements and TC-SIT test cases of this repository.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "setup": "npm ci && npm run sdk:sync",
+    "check": "tsc --noEmit",
+    "test": "vitest run tests/st",
+    "test:st": "vitest run tests/st",
+    "test:sit": "vitest run tests/sit",
+    "test:all": "vitest run tests/st tests/sit",
+    "test:tools": "vitest run tests/tools",
+    "sdk:sync": "node scripts/sdk.mjs sync",
+    "sdk:use": "node scripts/sdk.mjs use",
+    "sdk:info": "node scripts/sdk.mjs info"
+  },
+  "dependencies": {
+    "@tronweb3/tviem": "1.0.0-beta.1",
+    "mppx": "0.15.0",
+    "tronweb": "6.5.2",
+    "viem": "2.57.13"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.8.3",
+    "vitest": "^5.0.5"
+  }
+}
