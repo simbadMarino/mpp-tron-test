@@ -1893,7 +1893,11 @@ Table of Contents
        the payer's available Bandwidth.  The Energy of a TRC-20
        transfer depends on whether the recipient already holds the
        token; the simulation returns the value for the actual
-       recipient.
+       recipient.  A constant call works for an address that is not
+       yet activated.  For a payer the server is about to activate,
+       the server counts the free daily Bandwidth that a newly
+       activated account receives instead of the Bandwidth it reads,
+       and does not read it again after activation.
 
    4.  If the payer account is not activated, activate it under
        Section 11.6 if the server allows activation, and wait for that
