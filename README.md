@@ -9,7 +9,8 @@
 - `requirements/`                          collection of tron mpp requirements (system requirements, evm references and base reference)
 - `tests/`                                 test cases: markdown (`## TC-nnn`) or code comments containing `Covers: SYS-012`
 - `tests/_template.md`                     template for new test cases
-- `tools/trace.py`                         coverage check and matrix generator
+- `automation/`                            automated ST/SIT tests (Vitest) that implement the manual test cases; separate npm package, see `automation/README.md`
+- `tools/trace.py`                         coverage check and matrix generator (manual test cases and automated tests)
 - `traceability.md`                        auto-generated traceability matrix; do not edit
 
 ### Workflow
@@ -17,6 +18,7 @@
     1.1 Mark a requirement not applicable with `- Status: n/a (reason)`; it leaves the coverage count but stays in the matrix.
     1.2 Mark a requirement "doc", meaning its covered by at least 1 TC.
 2. Add test cases that name their requirements in a `Covers:` line.
+    2.1 Automate a test case in `automation/tests` and tag the test with `// Automates: TC-...` (see `automation/README.md`).
 3. `python tools/trace.py --write` (add `--strict` in CI to fail on gaps). # Not ready
 
 

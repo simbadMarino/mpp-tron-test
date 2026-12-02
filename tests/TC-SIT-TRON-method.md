@@ -536,3 +536,97 @@ Env: Nile testnet + TRC-20 test token (SIT)
 - Variant A is the configuration tie between the two flags; Variant B is the same tie at runtime. The case where resourceSponsor was offered but the pool drains before the credential arrives is not yet covered by a requirement (decision D21).
 
 
+## TC-SIT-019 Hash credential settles with a valid txID
+Covers: SYS-312, SYS-403, SYS-502, SYS-503, SYS-505, SYS-601
+Level: system integration / end-to-end (SIT)
+Status: draft
+Env: Nile testnet + TRC-20 test token (SIT)
+
+**Preconditions**
+- Configure the SDK for Nile testnet network (chainId = 3448148188)
+- TRC20 token configured to USDT (Nile, TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf)
+- Content fee configured to 1.5 USDT
+- Server accepts credential type "hash"; no splits configured; confirmation policy left at default (first block with SUCCESS)
+- Payer account activated, holding at least 1.5 USDT and enough staked Energy or TRX to pay for one TRC-20 transfer
+- App-side resource handler call counter at 0
+- Record payer USDT and TRX; recipient USDT; server fee payer transaction list
+
+**Steps**
+1. Client requests resource
+2. Server responds with 402 (intent "charge", credentialTypes includes "hash", no splits)
+3. Client builds and signs a TRC-20 transfer of exactly 1.5 USDT to the challenge recipient, broadcasts it, and waits until it is included with result SUCCESS
+4. Client sends a hash credential: {type: "hash", hash: <txID, 64 lowercase hex characters, no 0x prefix>}
+5. Server fetches the transaction info from Nile and verifies it
+6. Server responds 200 OK + Payment-Receipt
+
+**Expected result**
+- Decoded payload is {type: "hash", hash} with a 32-byte transaction ID
+- Server broadcasts nothing: no new transaction from the server fee payer account
+- The transaction info shows result SUCCESS and a Transfer event emitted by the currency contract, to = recipient, value = 1500000
+- The receipt is returned only after the transaction is included with SUCCESS
+- Decoded receipt: method = "tron", challengeId = the challenge id, reference = the txID, status = "success", chainId = 3448148188
+- Payer USDT -1.5, recipient USDT +1.5, from the client's transaction only
+- The payer paid the transaction's Energy/Bandwidth or TRX (energy_usage, net_usage, fee in the transaction info)
+- Resource handler call counter is exactly 1
+
+**Notes**
+- The txID from this case is reused by TC-SIT-020.
+
+
+## TC-SIT-020 Hash credential rejected when txID already consumed
+Covers: SYS-403, SYS-710, SYS-701
+Level: system integration / end-to-end (SIT)
+Status: draft
+Env: Nile testnet + TRC-20 test token (SIT)
+
+**Preconditions**
+- Same server configuration as TC-SIT-019
+- TC-SIT-019 passed; its txID (lowercase, no 0x prefix) is recorded and was accepted
+- App-side resource handler call counter recorded (1 after TC-SIT-019)
+- Record payer USDT; recipient USDT; server fee payer transaction list
+
+**Steps**
+1. Client requests resource
+2. Server responds with 402 with a new challenge (id differs from the TC-SIT-019 challenge)
+3. Client sends a hash credential for the new challenge with the TC-SIT-019 txID, in the same form (lowercase, no 0x prefix)
+
+**Expected result**
+- Server responds 402 with problem type verification-failed and a detail saying the transaction was already used
+- Response carries a fresh Payment challenge in WWW-Authenticate and no Payment-Receipt
+- Server broadcasts nothing; payer and recipient USDT balances unchanged
+- Resource handler call counter unchanged (still 1)
+
+**Notes**
+- Each proof is accepted once across all challenges (SYS-710). Problem type per charge §9 (Table 17): proof token already used → verification-failed.
+- The consumed set must survive a server restart and be shared across instances (SYS-710); restarting the server between TC-SIT-019 and this case checks it.
+
+
+## TC-SIT-021 Hash credential with 0x-prefixed uppercase txID is normalized
+Covers: SYS-312, SYS-403, SYS-502, SYS-601
+Level: system integration / end-to-end (SIT)
+Status: draft
+Env: Nile testnet + TRC-20 test token (SIT)
+
+**Preconditions**
+- Configure the SDK for Nile testnet network (chainId = 3448148188)
+- TRC20 token configured to USDT (Nile, TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf)
+- Content fee configured to 1.5 USDT
+- Server accepts credential type "hash"; no splits configured; confirmation policy left at default (first block with SUCCESS)
+- Payer account activated, holding at least 1.5 USDT and enough staked Energy or TRX to pay for one TRC-20 transfer
+- Test client able to send the hash in a chosen form
+- Record payer USDT; recipient USDT
+
+**Steps**
+1. Client requests resource
+2. Server responds with 402 (intent "charge", credentialTypes includes "hash", no splits)
+3. Client builds and signs a new TRC-20 transfer of exactly 1.5 USDT to the challenge recipient, broadcasts it, and waits until it is included with result SUCCESS
+4. Client sends a hash credential: {type: "hash", hash: "0x" + <txID in uppercase hex>}
+
+**Expected result**
+- Server responds 200 OK + Payment-Receipt
+- Decoded receipt reference = the txID normalized (lowercase, no 0x prefix)
+- Payer USDT -1.5, recipient USDT +1.5
+
+**Notes**
+- Checks that the server accepts the 0x prefix and either letter case and normalizes the ID before comparison and replay checks (charge §5.5).
+- Needs its own transfer; the txID of TC-SIT-019 is already consumed.
