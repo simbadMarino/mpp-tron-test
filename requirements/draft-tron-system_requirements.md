@@ -90,6 +90,7 @@ Sections
 17. Session: security (SYS-18xx)
 18. Open decisions
 19. Source map
+20. Configuration parameters
 
 
 # 1. SDK packaging and configuration
@@ -165,7 +166,7 @@ Sections
 - TRON: new
 - Status: open
 - Text: The server `charge(...)` factory takes recipient, currency, chainId, TRON node endpoint, accepted credential types, confirmation policy, a `Store` for replay protection (SYS-710, SYS-711) and (for server-paid types) a fee payer signer; optionally it takes resource sponsorship settings (SYS-215: the delegating account, an Energy cap per payment) and account activation settings (SYS-517: disabled unless explicitly enabled, minimum payment amount, budget per period); invalid or inconsistent configuration, including a missing store or activation enabled without sponsorship, fails at creation, not on the first request.
-- Note: For permit2 the fee payer address is published in every challenge as methodDetails.spender (SYS-204).
+- Note: For permit2 the fee payer address is published in every challenge as methodDetails.spender (SYS-204). Section 20.1 compiles every server setting, with defaults and gaps.
 
 ## SYS-007 Client factory configuration
 - Spec: project
@@ -178,7 +179,7 @@ Sections
 - TRON: new
 - Status: open
 - Text: The client `charge(...)` factory takes a signer abstraction (raw key or wallet adapter), the chain IDs it supports, a TRON node endpoint where the credential type needs one, and a payment policy (see SYS-304). For a transaction credential it also takes an optional Permission_id, which the SDK sets in the contract before signing (default 0, the owner permission); the signer returns one or more signatures over the transaction ID, and the SDK does not change raw_data after signing.
-- Note: Decision D7 (resolved 23 Nov 2026): the Permission_id option and signers returning several signatures are R2. A multi-signature payment is the application's own signer implementation (wallet, custody service, co-signer); the SDK provides no signature-collection helper and no separate path for transactions it did not build. Accepted limit: all signatures must be collected before the challenge expires, which in practice limits multi-signature payments to automated signers. A multi-signature account cannot use permit2 or authorization (SYS-404, SYS-405) and pays with transaction or hash. Absorbs the former SYS-313 (25 Nov 2026).
+- Note: Decision D7 (resolved 23 Nov 2026): the Permission_id option and signers returning several signatures are R2. A multi-signature payment is the application's own signer implementation (wallet, custody service, co-signer); the SDK provides no signature-collection helper and no separate path for transactions it did not build. Accepted limit: all signatures must be collected before the challenge expires, which in practice limits multi-signature payments to automated signers. A multi-signature account cannot use permit2 or authorization (SYS-404, SYS-405) and pays with transaction or hash. Absorbs the former SYS-313 (25 Nov 2026). Section 20.2 compiles every client setting, with defaults and gaps.
 
 ## SYS-008 Supported networks and endpoint consistency
 - Spec: charge §4.2.1; project
@@ -3163,3 +3164,96 @@ authors, satisfied by the method drafts, not by the SDK).
 | SES-046 | SYS-1012 | SES-094 | SYS-503 | SES-142 | SYS-1306 |
 | SES-047 | SYS-1013 | SES-095 | SYS-507 | SES-143 | SYS-1310 |
 | SES-048 | SYS-1015 | SES-096 | SYS-1402 | SES-144 | SYS-1310 |
+
+
+# 20. Configuration parameters
+
+Compilation of every setting the requirements give the SDK client and the SDK server. It adds no
+requirement: each row points to the requirements that define it, and a conflict is resolved in favor of
+those requirements. The SDK chooses the option names, types and where each option sits; the application
+supplies the values. Checks marked "at creation" follow SYS-006: an invalid or inconsistent
+configuration fails when the server is created, not on the first request. "Not specified" marks a
+value the requirements do not fix yet; the gaps are listed after the tables.
+
+## 20.1 Server, charge (R1)
+
+| Parameter | Required | Default | Values and checks | Requirements |
+|---|---|---|---|---|
+| Recipient | yes | - | TRON address; Base58Check or 41-prefixed hex accepted and normalized | SYS-006, SYS-203 |
+| Currency | yes | - | TRC-20 contract address; TRX and TRC-10 cannot be configured; a deployed contract on the configured network, checked at creation (SHOULD) | SYS-006, SYS-202 |
+| Chain ID | yes | - | 728126428 (mainnet), 3448148188 (Nile), 2494104990 (Shasta); any other value fails at creation | SYS-006, SYS-008 |
+| Node endpoint | yes | - | Trusted TRON node; it must report the configured chain ID, otherwise no challenges are issued | SYS-006, SYS-008, SYS-513 |
+| Accepted credential types | no | transaction (MUST) and hash (SHOULD) | permit2, authorization, transaction, hash; permit2 only on a network with a Permit2 entry; authorization pending D4 (R3) | SYS-006, SYS-206, SYS-014 |
+| Confirmation policy | no | First block with a successful result | First successful block, or solidified block | SYS-006, SYS-506 |
+| Confirmation timeout | yes | Not specified (G1) | Bounded duration | SYS-507 |
+| Store | yes | - | Shared across server instances and durable across restarts; missing store fails at creation | SYS-006, SYS-710, SYS-711 |
+| Fee payer signer | when permit2 or authorization is accepted, or sponsorship is configured | - | Server account that submits and pays; for permit2 its address is published as methodDetails.spender; it also pays delegate, reclaim and activation transactions | SYS-006, SYS-204, SYS-510 |
+| Fee limit of server-submitted transactions | yes, with a fee payer | Not specified (G2) | Bounded fee_limit in sun | SYS-510 |
+| Permit2 address | no | Shipped table per network | An override is set explicitly, and the same on the client | SYS-014 |
+| Authorization token domain | when authorization is accepted | - | EIP-712 name and version of the TRC-3009 token; not listed in SYS-006 (G9) | SYS-405, D4 |
+| Challenge binding secret | yes | - | HMAC-SHA256 key for stateless challenge IDs; not listed in SYS-006 (G9) | SYS-111 |
+| Challenge lifetime | no | Not specified (G3) | Duration used for expires (SHOULD be present) | SYS-106 |
+| Resource sponsorship: delegating account | no | Not configured (no sponsorship) | Account that delegates Energy and Bandwidth; needs transaction among the accepted types | SYS-006, SYS-215, SYS-510, SYS-515 |
+| Sponsorship: Energy cap per payment | when sponsorship is configured | - | Energy units | SYS-006, SYS-516 |
+| Sponsorship: Energy margin over the simulated estimate | when sponsorship is configured | Not specified (G4) | Energy units; not listed in SYS-006 | SYS-516, D24 |
+| Sponsorship: Bandwidth cap per payment | proposed | - | Bandwidth units | D24 |
+| Sponsorship: minimum payment amount | proposed | - | Base units of currency; below it, challenges do not offer resourceSponsor | D23, D24 |
+| Account activation: enabled | no | Disabled | Enabling it without sponsorship fails at creation | SYS-006, SYS-517, D19 |
+| Account activation: minimum payment amount | when activation is enabled | - | Base units of currency; D24 proposes failing creation when it is below the sponsorship minimum | SYS-006, SYS-517, D24 |
+| Account activation: budget per period | when activation is enabled | - | Unit and period not specified (G5) | SYS-006, SYS-510, SYS-517 |
+| Rate limits | SHOULD | Not specified (G6) | Challenge issuance and credential verification per client address and IP, for server-paid types and sponsored payments; activations limited separately; sponsored attempts serialized per payer | SYS-518, SYS-712, SYS-806 |
+
+Per route (each priced resource): amount in base units, optional description and externalId, optional
+splits (recipient, amount, optional memo of at most 256 characters; at most ten entries, SHOULD; permit2
+required). SYS-201, SYS-211, SYS-212.
+
+## 20.2 Client, charge (R1)
+
+| Parameter | Required | Default | Values and checks | Requirements |
+|---|---|---|---|---|
+| Signer | yes | - | Raw key or wallet adapter; returns one or more signatures over the transaction ID (several signatures: R2) | SYS-007, D7 |
+| Supported chain IDs | yes | - | A challenge for another chain ID is rejected before signing or broadcasting | SYS-007, SYS-205 |
+| Node endpoint | when a credential type needs one | - | Used to build transactions (transaction, hash) and to read the Permit2 allowance and balance (permit2) | SYS-007, SYS-311, SYS-322 |
+| Permission_id | no | 0 (owner permission) | Set in the contract before signing; R2 | SYS-007, D7 |
+| Maximum amount | yes | - | Base units, per requested resource | SYS-304 |
+| Accepted currencies | yes | - | TRC-20 contract addresses | SYS-304 |
+| Expected recipients | yes | - | Primary and split recipients, compared by decoded address; an unexpected one prevents automatic payment | SYS-304 |
+| Validity-window policy | yes | Not specified (G7) | Acceptable challenge expiry | SYS-304 |
+| Supported credential types | no | Not specified | The client never sends a type the challenge does not list; on a missing Permit2 allowance it uses the next listed type it supports | SYS-322 |
+| Confirmation hook | for interactive clients (SHOULD) | - | Receives the requesting origin and the decoded request | SYS-305 |
+| Automatic payment policy | for automatic payment | - | Explicit policy covering every term of SYS-304 | SYS-305 |
+| Permit2 approval by the client | no | Not specified (G8) | Whether the client may send a TRC-20 approve for Permit2 itself, and the amount (exact total or standing allowance) | SYS-322 |
+| Permit2 address | no | Shipped table per network | An override is set explicitly, and the same on the server | SYS-014 |
+| Authorization token domain | when authorization is used | - | EIP-712 name and version of the TRC-3009 token | SYS-330, SYS-405, D4 |
+
+## 20.3 Session (R2)
+
+| Side | Parameter | Default | Requirements |
+|---|---|---|---|
+| Server | Price per unit, currency, payee, chain ID, node endpoint, settlement policy, payee signer (pays settle and close), durable store; missing store fails at creation | - | SYS-1001, SYS-1509 |
+| Server | Escrow contract | Shipped address per network | SYS-1001, SYS-1003 |
+| Server | Credential types | hash | SYS-1012 |
+| Server | feePayer | false | SYS-1011, SYS-1014 |
+| Server | minVoucherDelta | "0" | SYS-1011, SYS-1801 |
+| Server | Minimum deposit (larger when the server pays for open and topUp) | Not specified | SYS-1801 |
+| Server | Voucher rate limit | 10 per second per session (suggested) | SYS-1801 |
+| Server | Idle period before settle and close | 30 days (example) | SYS-1508 |
+| Server | Currency: well-behaved tokens only; fee-on-transfer and rebasing tokens refused at configuration | - | SYS-1016 |
+| Client | Signer, optional delegated voucher signer, supported chain IDs, node endpoint | - | SYS-1002, SYS-1310 |
+| Client | Escrow allowlist; another escrow only by explicit opt-in | Shipped addresses | SYS-1002, SYS-1003 |
+| Client | Deposit policy and spending limit per session | - | SYS-1311 |
+
+## 20.4 Gaps
+
+Values or parameters the requirements do not fix yet. Each needs a requirement change or a decision
+before the SDK can set a default or validate it.
+
+1. G1: default and bounds of the confirmation timeout (SYS-507).
+2. G2: bound or default of the fee_limit for server-submitted transactions (SYS-510).
+3. G3: challenge lifetime used for expires (SYS-106).
+4. G4: sponsorship Energy margin, Bandwidth cap and sponsorship minimum are not in SYS-006 (D23, D24).
+5. G5: unit (number of activations or TRX) and period of the activation budget (SYS-517); activation method D18; release of sponsorship and activation D19.
+6. G6: rate limit values (SYS-806, SYS-518).
+7. G7: client validity-window policy: which expiry values are acceptable (SYS-304).
+8. G8: whether the client may approve Permit2 by default, and the approval amount (SYS-322).
+9. G9: SYS-006 does not list the authorization token domain (SYS-405) or the challenge binding secret (SYS-111). The SDK under test also takes a server callback that names the payer expected for a hash credential; no requirement covers it.
