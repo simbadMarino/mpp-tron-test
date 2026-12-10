@@ -1,17 +1,20 @@
-// SIT: a challenge with splits accepts only permit2 (SYS-212). Each case sends another credential type
-// for a splits challenge and expects invalid-payload with nothing settled. The SDK client refuses to
-// build these credentials, so the test client builds them by hand. See tests/TC-SIT-TRON-method.md.
+// SIT: a challenge with splits accepts only permit2 (SYS-212). TC-SIT-010..012 send another credential
+// type for a splits challenge and expect invalid-payload with nothing settled; the SDK client refuses to
+// build these credentials, so the test client builds them by hand. TC-SIT-013 is the control case: the
+// same splits settle with permit2 (flow in src/permit2-flow.ts). See tests/TC-SIT-TRON-method.md.
 import { afterEach, describe, expect, test } from 'vitest'
 import { encodeFunctionData, parseAbi, type Hex } from 'viem'
 import { startServer, networkTransport, type CredentialType, type TestServer } from '../../src/server.js'
 import { getRawChallenge, rawCredential, sendCredential, sourceDid } from '../../src/client.js'
 import { NILE_USDT, PERMIT2, env } from '../../src/networks.js'
 import { nile, sendTrc20 } from '../../src/wallets.js'
+import { permit2Flow } from '../../src/permit2-flow.js'
 import { AMOUNT, NILE, balances, evmHex, expectRejected, nileReader, requires, requiresDistinct, tokenDelta } from '../../src/sit.js'
 
 const SPLIT = '500000' // account B gets 0.5 of the 1.5
 let server: TestServer | undefined
 afterEach(async () => { await server?.close(); server = undefined })
+const track = (s: TestServer) => (server = s)
 
 /** Server whose route offers splits; `other` is the credential type the test sends besides permit2. */
 async function splitsServer(other: CredentialType, currency = NILE_USDT, extra: Partial<Parameters<typeof startServer>[0]> = {}) {
@@ -61,6 +64,9 @@ describe('Splits challenge rejects non-permit2 credentials', () => {
     const domain = { name: env.eip3009Name!, version: env.eip3009Version! }
     const before = await balances(parties(), token)
     const { wire, challenge } = await splitsServer('authorization', token, { authorizationDomain: domain })
+    // Precondition: for this token the challenge still offers permit2 with permit2Address.
+    expect.soft(wire.request.methodDetails.credentialTypes, 'precondition: challenge offers permit2').toContain('permit2')
+    expect.soft(wire.request.methodDetails.permit2Address, 'precondition: challenge has permit2Address').toBe(PERMIT2.nile)
 
     // Step 3: transferWithAuthorization for the full 1.5 to the primary recipient, fresh nonce.
     const now = Math.floor(Date.now() / 1000)
@@ -102,5 +108,14 @@ describe('Splits challenge rejects non-permit2 credentials', () => {
     expect.soft(server!.chainWrites(), 'server sends nothing').toEqual({ broadcast: 0, send: 0, signTransaction: 0 })
     expect.soft(tokenDelta(before, await balances(parties())), 'only the client transfer moved funds')
       .toEqual({ payer: -BigInt(AMOUNT), recipient: BigInt(AMOUNT), accountB: 0n })
+  })
+})
+
+describe('Splits challenge settles with permit2', () => {
+  // Automates: TC-SIT-013
+  test('TC-SIT-013 splits challenge settles with permit2 credential', async ctx => {
+    requires(ctx, walletsNeeded())
+    await permit2Flow(ctx, { network: 'nile', payer: nile.payer!, relayer: nile.relayer!, recipient: nile.recipient!, currency: NILE_USDT,
+      amount: AMOUNT, splits: [{ recipient: nile.splitRecipient!, amount: SPLIT }] }, track)
   })
 })

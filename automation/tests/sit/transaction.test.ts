@@ -6,7 +6,7 @@ import { countWrites, networkTransport, startServer, type TestServer } from '../
 import { createClientMethod, decodeCredential, getChallenge, getRawChallenge, sendCredential } from '../../src/client.js'
 import { NILE_USDT } from '../../src/networks.js'
 import { freshAccount, nile } from '../../src/wallets.js'
-import { AMOUNT, NILE, requiresDistinct, balances, base58, evmHex, expectReceipt, nileReader, onChainTransaction, requires, sponsorshipConfig, tokenDelta } from '../../src/sit.js'
+import { AMOUNT, NILE, accountState, requiresDistinct, balances, base58, evmHex, expectPaidFees, expectReceipt, nileReader, onChainTransaction, requires, sponsorshipConfig, tokenDelta } from '../../src/sit.js'
 
 let server: TestServer | undefined
 afterEach(async () => { await server?.close(); server = undefined })
@@ -17,16 +17,17 @@ const transferData = (to: string, amount: string) =>
 describe('Transaction credential', () => {
   // Automates: TC-SIT-014
   test('TC-SIT-014 transaction credential settles without resource sponsorship', async ctx => {
-    requires(ctx, { PAYER_PRIVATE_KEY: nile.payer, RECIPIENT_ADDRESS: nile.recipient })
+    requires(ctx, { PAYER_PRIVATE_KEY: nile.payer, RECIPIENT_ADDRESS: nile.recipient, RELAYER_PRIVATE_KEY: nile.relayer })
     requiresDistinct(ctx, { payer: nile.payer!.address, recipient: nile.recipient })
-    const payer = nile.payer!, recipient = nile.recipient!, relayer = nile.relayer
+    const payer = nile.payer!, recipient = nile.recipient!, relayer = nile.relayer!
     server = await startServer({ network: 'nile', currency: NILE_USDT, recipient, amount: AMOUNT, credentialTypes: ['transaction'],
-      ...(relayer ? { relayerPrivateKey: relayer.privateKey } : {}) })
+      relayerPrivateKey: relayer.privateKey })
     const client = countWrites(networkTransport('nile', payer.privateKey))
     const method = createClientMethod({ transport: client.transport, chainId: NILE, currency: NILE_USDT, recipients: [recipient],
       maxAtomicAmount: AMOUNT, credentialTypes: ['transaction'] })
     const before = await balances({ payer: payer.address, recipient })
-    const relayerBefore = relayer ? await nileReader.outgoingTransactionIds(relayer.address) : []
+    const payerBefore = await accountState(payer.address)
+    const relayerBefore = await nileReader.outgoingTransactionIds(relayer.address)
 
     // Steps 1-2.
     const { response: first, wire, challenge } = await getChallenge(server.resourceUrl, method)
@@ -70,10 +71,9 @@ describe('Transaction credential', () => {
     expect.soft(info?.status, 'result SUCCESS').toBe('success')
     expect.soft(await nileReader.transfers(txId), 'one Transfer payer -> recipient').toEqual([
       { token: NILE_USDT, from: payer.address, to: recipient, value: BigInt(AMOUNT) }])
-    const fees = (info?.energyUsage ?? 0n) + (info?.netUsage ?? 0n) + (info?.fee ?? 0n)
-    expect.soft(fees > 0n, 'payer resources or TRX paid the fees (energy_usage, net_usage, fee)').toBe(true)
+    expectPaidFees('payer', info, payerBefore, await accountState(payer.address))
     expect.soft(tokenDelta(before, await balances({ payer: payer.address, recipient })), 'USDT changes').toEqual({ payer: -BigInt(AMOUNT), recipient: BigInt(AMOUNT) })
-    if (relayer) expect.soft(await nileReader.outgoingTransactionIds(relayer.address), 'server fee payer sends no transaction').toEqual(relayerBefore)
+    expect.soft(await nileReader.outgoingTransactionIds(relayer.address), 'server fee payer sends no transaction').toEqual(relayerBefore)
   })
 
   // Automates: TC-SIT-015

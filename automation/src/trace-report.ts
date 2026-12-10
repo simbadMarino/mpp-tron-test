@@ -78,7 +78,19 @@ function renderTest(t: TestRecord, i: number): string {
   </details>`
 }
 
-export function renderReport(run: RunHeader, tests: TestRecord[], finished: string): string {
+/**
+ * Report order: by test case ID (TC-SIT-001, TC-SIT-002, ..., then TC-ST-001, ...), whatever order the
+ * files ran in. Variants of one case keep their name order; tests without an ID come last in run order.
+ */
+function byTestCaseId(a: TestRecord, b: TestRecord): number {
+  const key = (t: TestRecord) => /\bTC-([A-Z]+)-(\d+)/.exec(shortName(t.name))
+  const ka = key(a), kb = key(b)
+  if (!ka || !kb) return ka ? -1 : kb ? 1 : 0
+  return ka[1]!.localeCompare(kb[1]!) || Number(ka[2]) - Number(kb[2]) || shortName(a.name).localeCompare(shortName(b.name))
+}
+
+export function renderReport(run: RunHeader, recorded: TestRecord[], finished: string): string {
+  const tests = [...recorded].sort(byTestCaseId)
   const counts = { pass: 0, fail: 0, skip: 0, other: 0 } as Record<Outcome, number>
   for (const t of tests) counts[outcome(t)]++
   const runMs = Date.parse(finished) - Date.parse(run.started)

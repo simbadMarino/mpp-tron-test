@@ -4,6 +4,7 @@ import { TronWeb } from 'tronweb'
 import { reader } from './chain.js'
 import { NILE_USDT, networks } from './networks.js'
 import { paymentChallenges, problem, problemType, receipt } from './wire.js'
+import { startServer, type ServerOptions } from './server.js'
 
 export const AMOUNT = '1500000' // 1.5 USDT, as in the test cases
 export const NILE = networks.nile.chainId
@@ -75,6 +76,47 @@ export function expectReceipt(response: Response, challengeId: string, chainId: 
   expect.soft(r?.chainId, 'receipt chainId (number)').toBe(chainId)
   expect.soft(r?.reference, 'receipt reference: 64 lowercase hex, no 0x').toMatch(TXID)
   return { receipt: r, txId: String(r?.reference ?? '').replace(/^0x/, '').toLowerCase() }
+}
+
+/**
+ * Expected result of a configuration the server must refuse at initialization (SYS-006): starting the
+ * server fails, synchronously or asynchronously, and no challenge is ever served. If the server does
+ * start, the paid route is requested once to show whether it serves a 402 anyway. `kind` checks the
+ * error message names the cause (configuration error, chainId mismatch, no contract).
+ */
+export async function expectStartupRefused(options: ServerOptions, label: string, kind?: RegExp) {
+  let started: Awaited<ReturnType<typeof startServer>> | undefined
+  let error: unknown
+  try { started = await startServer(options) } catch (e) { error = e }
+  try {
+    if (started) expect.soft((await fetch(started.resourceUrl)).status, `${label}: no challenge is ever served`).not.toBe(402)
+    expect.soft(error, `${label}: server initialization fails`).toBeDefined()
+    if (error && kind) expect.soft(String((error as Error)?.message ?? error), `${label}: error names the cause`).toMatch(kind)
+  } finally { await started?.close() }
+}
+
+/** Smallest Energy or Bandwidth usage that recovery between two snapshots cannot hide. */
+const MIN_VISIBLE_USAGE = 100n
+
+/** TRX, Energy and Bandwidth of an address at one moment (chain = the network's reader). */
+export async function accountState(address: string, chain = nileReader) {
+  const [trx, res] = await Promise.all([chain.trxBalanceSun(address), chain.resources(address)])
+  return { trx, energyUsed: res.energyUsed ?? 0n, netUsed: (res.freeNetUsed ?? 0n) + (res.netUsed ?? 0n) }
+}
+
+/**
+ * Checks that `who` paid the fees of a transaction it owns, as the transaction info shows them: TRX
+ * burned (fee) left its balance, and Energy or Bandwidth used shows up in its own resource usage.
+ */
+export function expectPaidFees(label: string, info: { energyUsage?: bigint; netUsage?: bigint; fee?: bigint } | null | undefined,
+  before: Awaited<ReturnType<typeof accountState>>, after: Awaited<ReturnType<typeof accountState>>) {
+  const fee = info?.fee ?? 0n, energy = info?.energyUsage ?? 0n, net = info?.netUsage ?? 0n
+  expect.soft(fee + energy + net > 0n, `${label}: transaction info shows fees (energy_usage, net_usage, fee)`).toBe(true)
+  expect.soft(after.trx - before.trx, `${label}: TRX change = -fee burned (${fee} sun)`).toBe(-fee)
+  // Resource usage recovers continuously, so between the two snapshots a small usage can be hidden by
+  // recovery of earlier usage. Compare only usage large enough to show; the TRX = fee check always applies.
+  if (energy >= MIN_VISIBLE_USAGE) expect.soft(after.energyUsed > before.energyUsed, `${label}: own Energy used (${energy})`).toBe(true)
+  if (net >= MIN_VISIBLE_USAGE) expect.soft(after.netUsed > before.netUsed, `${label}: own Bandwidth used (${net})`).toBe(true)
 }
 
 /** Base58Check form of an address given as Base58, 41-hex or 0x-hex. */

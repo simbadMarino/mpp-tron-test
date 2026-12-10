@@ -33,8 +33,13 @@ cp .env.example .env   # only needed for paid SIT cases and custom endpoints
 npm test               # ST only (fast, offline)
 npm run test:sit       # SIT (live network)
 npm run test:all
-npx vitest run -t "TC-SIT-005"    # one test case
+npm run tc -- TC-SIT-005              # one test case, by ID
+npm run tc -- "TC-SIT-01[0-3]"        # a range (the ID is a regular expression)
+npm run tc -- "TC-SIT-(007|013|019)"  # a list
 ```
+
+Test files group cases by topic, and every test sets up its own preconditions, so files and tests
+may run in any order. The trace report lists results by test case ID.
 
 ## Tracing what the SDK does
 

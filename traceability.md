@@ -220,26 +220,26 @@ Automated coverage comes from automated tests in `automation/tests` that automat
 
 | Test case | Title | TC status | Automation | Automated test |
 |---|---|---|---|---|
-| TC-SIT-001 | Server issues challenge for Supported networks (Nile) | draft | automated | automation/tests/sit/challenge-issuance.test.ts:19 |
-| TC-SIT-002 | Server issues challenge for Supported networks (Shasta) | draft | automated | automation/tests/sit/challenge-issuance.test.ts:20 |
-| TC-SIT-003 | Server issues challenges for Supported networks (Mainnet) | draft | automated | automation/tests/sit/challenge-issuance.test.ts:21 |
-| TC-SIT-004 | Server refuses to start for unsupported or mismatched network | draft | automated | automation/tests/sit/challenge-issuance.test.ts:46<br>automation/tests/sit/challenge-issuance.test.ts:51 |
-| TC-SIT-005 | Server response on unpaid request | draft | automated | automation/tests/sit/challenge-issuance.test.ts:58 |
-| TC-SIT-006 | Unpaid request has no side effects | draft | automated | automation/tests/sit/server-config.test.ts:18 |
-| TC-SIT-007 | Request flow completes (Nile permit2 approved) | draft | automated | automation/tests/sit/permit2.test.ts:116 |
-| TC-SIT-008 | Request flow completes (Mainnet permit2 approved) | draft | automated | automation/tests/sit/permit2.test.ts:122 |
-| TC-SIT-009 | Only TRC-20 tokens as supported currency | draft | automated | automation/tests/sit/server-config.test.ts:39 |
-| TC-SIT-010 | Splits challenge rejects transaction credential | draft | automated | automation/tests/sit/splits-rejection.test.ts:34 |
-| TC-SIT-011 | Splits challenge rejects authorization credential | draft | automated | automation/tests/sit/splits-rejection.test.ts:56 |
-| TC-SIT-012 | Splits challenge rejects hash credential | draft | automated | automation/tests/sit/splits-rejection.test.ts:88 |
-| TC-SIT-013 | Splits challenge settles with permit2 credential | draft | automated | automation/tests/sit/permit2.test.ts:131 |
+| TC-SIT-001 | Server issues challenge for Supported networks (Nile) | draft | automated | automation/tests/sit/challenge-issuance.test.ts:32 |
+| TC-SIT-002 | Server issues challenge for Supported networks (Shasta) | draft | automated | automation/tests/sit/challenge-issuance.test.ts:37<br>automation/tests/sit/challenge-issuance.test.ts:45 |
+| TC-SIT-003 | Server issues challenges for Supported networks (Mainnet) | draft | automated | automation/tests/sit/challenge-issuance.test.ts:53 |
+| TC-SIT-004 | Server refuses to start for unsupported or mismatched network | draft | automated | automation/tests/sit/challenge-issuance.test.ts:60<br>automation/tests/sit/challenge-issuance.test.ts:66 |
+| TC-SIT-005 | Server response on unpaid request | draft | automated | automation/tests/sit/challenge-issuance.test.ts:75 |
+| TC-SIT-006 | Unpaid request has no side effects | draft | automated | automation/tests/sit/unpaid-side-effects.test.ts:17 |
+| TC-SIT-007 | Request flow completes (Nile permit2 approved) | draft | automated | automation/tests/sit/permit2.test.ts:15 |
+| TC-SIT-008 | Request flow completes (Mainnet permit2 approved) | draft | automated | automation/tests/sit/permit2.test.ts:21 |
+| TC-SIT-009 | Only TRC-20 tokens as supported currency | draft | automated | automation/tests/sit/currency.test.ts:17 |
+| TC-SIT-010 | Splits challenge rejects transaction credential | draft | automated | automation/tests/sit/splits.test.ts:37 |
+| TC-SIT-011 | Splits challenge rejects authorization credential | draft | automated | automation/tests/sit/splits.test.ts:59 |
+| TC-SIT-012 | Splits challenge rejects hash credential | draft | automated | automation/tests/sit/splits.test.ts:94 |
+| TC-SIT-013 | Splits challenge settles with permit2 credential | draft | automated | automation/tests/sit/splits.test.ts:115 |
 | TC-SIT-014 | Transaction credential settles without resource sponsorship | draft | automated | automation/tests/sit/transaction.test.ts:18 |
 | TC-SIT-015 | Transaction credential settles with resource sponsorship | draft | automated | automation/tests/sit/transaction.test.ts:79 |
 | TC-SIT-016 | Unactivated payer is rejected when activation is disabled | draft | automated | automation/tests/sit/activation.test.ts:34<br>automation/tests/sit/activation.test.ts:57 |
 | TC-SIT-017 | Server activates and sponsors an unactivated payer | draft | automated | automation/tests/sit/activation.test.ts:64 |
 | TC-SIT-018 | Activation never happens without sponsorship | draft | automated | automation/tests/sit/activation.test.ts:71<br>automation/tests/sit/activation.test.ts:79 |
-| TC-SIT-019 | Hash credential settles with a valid txID | draft | automated | automation/tests/sit/hash.test.ts:20 |
-| TC-SIT-020 | Hash credential rejected when txID already consumed | draft | automated | automation/tests/sit/hash.test.ts:62 |
-| TC-SIT-021 | Hash credential with 0x-prefixed uppercase txID is normalized | draft | automated | automation/tests/sit/hash.test.ts:83 |
+| TC-SIT-019 | Hash credential settles with a valid txID | draft | automated | automation/tests/sit/hash.test.ts:23 |
+| TC-SIT-020 | Hash credential rejected when txID already consumed | draft | automated | automation/tests/sit/hash.test.ts:66 |
+| TC-SIT-021 | Hash credential with 0x-prefixed uppercase txID is normalized | draft | automated | automation/tests/sit/hash.test.ts:104 |
 | TC-ST-001 | Transaction credential settles against a simulated node | draft | automated | automation/tests/st/charge-transaction.test.ts:30 |
-| TC-ST-002 | Receipt content on a successful transaction charge | draft | automated | automation/tests/st/charge-transaction.test.ts:44 |
+| TC-ST-002 | Receipt content on a successful transaction charge | draft | automated | automation/tests/st/charge-transaction.test.ts:46 |

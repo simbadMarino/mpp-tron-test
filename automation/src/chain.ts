@@ -85,6 +85,17 @@ export function reader(network: NetworkName = 'nile') {
       const body = (await res.json()) as { data?: Array<{ txID: string }> }
       return (body.data ?? []).map(t => t.txID.toLowerCase())
     },
+    /** Whether a smart contract is deployed at an address (wallet/getcontract returns {} when none is). */
+    async hasContract(address: string): Promise<boolean> {
+      const res = await fetch(`${networks[network].fullHost}/wallet/getcontract`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(env.tronProApiKey ? { 'TRON-PRO-API-KEY': env.tronProApiKey } : {}) },
+        body: JSON.stringify({ value: address, visible: true }),
+      })
+      if (!res.ok) throw new Error(`wallet/getcontract: HTTP ${res.status}`)
+      const body = (await res.json()) as { contract_address?: string; bytecode?: string }
+      return Boolean(body.contract_address || body.bytecode)
+    },
     /** EIP-3009 authorizationState(authorizer, nonce) of a TRC-3009 token. */
     async authorizationUsed(token: string, authorizer: string, nonce: `0x${string}`): Promise<boolean> {
       return await client.readContract({ account: addr(authorizer), address: addr(token), abi: eip3009, functionName: 'authorizationState', args: [addr(authorizer), nonce] }) as boolean

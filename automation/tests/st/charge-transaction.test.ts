@@ -2,7 +2,7 @@
 // Manual test cases: ../../../tests/TC-ST-TRON-method.md
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { startServer, type TestServer } from '../../src/server.js'
-import { createClientMethod, fetchChallenge, sendCredential } from '../../src/client.js'
+import { createClientMethod, fetchChallenge, getChallenge, sendCredential } from '../../src/client.js'
 import { chainId, recipient, simulatedTransport, token } from '../../src/sim.js'
 import { receipt } from '../../src/wire.js'
 
@@ -29,7 +29,9 @@ async function payOnce() {
 describe('Transaction credential (ST)', () => {
   // Automates: TC-ST-001
   test('TC-ST-001 client signs without broadcasting; server broadcasts once and settles', async () => {
-    const authorization = await method.createCredential({ challenge: await fetchChallenge(server.resourceUrl, method) })
+    const { response: first, challenge } = await getChallenge(server.resourceUrl, method)
+    expect(first.status, 'step 1: 402 challenge').toBe(402)
+    const authorization = await method.createCredential({ challenge: challenge! })
     expect(sim.counters.broadcasts).toBe(0)
     const response = await sendCredential(server.resourceUrl, authorization)
     expect(response.status).toBe(200)

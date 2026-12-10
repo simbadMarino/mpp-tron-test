@@ -36,6 +36,8 @@ export type ServerOptions = {
   /** Replace the node transport, e.g. with the simulated one for ST. */
   transport?: TronTransport
   secretKey?: string
+  /** Store to use instead of a new in-memory one; passing the same store to a second server models a restart with a persistent store. */
+  store?: ReturnType<typeof Store.memory>
   confirmation?: { timeoutMs?: number; pollIntervalMs?: number; minConfirmations?: number }
 }
 
@@ -100,7 +102,7 @@ export function createPayment(options: ServerOptions, writes = countWrites) {
       ...(options.permit2 ? { permit2: options.permit2 } : {}),
       ...(authorizeHash ? { authorizeHash } : {}),
       ...(options.authorizationDomain ? { authorizationDomain: options.authorizationDomain } : {}),
-      store: Store.memory(),
+      store: options.store ?? Store.memory(),
       ...(options.extra ?? {}),
     } as Parameters<typeof serverTron.charge>[0])],
   })

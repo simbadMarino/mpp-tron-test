@@ -33,14 +33,14 @@ async function sponsoredChallenge(activation: boolean) {
 describe('Unactivated payer', () => {
   // Automates: TC-SIT-016
   test('TC-SIT-016 variant A: unactivated payer is rejected (no sponsorship, activation disabled)', async ctx => {
-    requires(ctx, { PAYER_PRIVATE_KEY: nile.payer, RECIPIENT_ADDRESS: nile.recipient })
+    requires(ctx, { PAYER_PRIVATE_KEY: nile.payer, RECIPIENT_ADDRESS: nile.recipient, RELAYER_PRIVATE_KEY: nile.relayer })
     const payer = await unactivatedPayer()
     server = await startServer({ network: 'nile', currency: NILE_USDT, recipient: nile.recipient!, amount: AMOUNT, credentialTypes: ['transaction'],
-      ...(nile.relayer ? { relayerPrivateKey: nile.relayer.privateKey } : {}) })
+      relayerPrivateKey: nile.relayer!.privateKey })
     const method = createClientMethod({ transport: networkTransport('nile', payer.privateKey), chainId: NILE, currency: NILE_USDT,
       recipients: [nile.recipient!], maxAtomicAmount: AMOUNT, credentialTypes: ['transaction'] })
     const before = await balances({ payer: payer.address })
-    const relayerBefore = nile.relayer ? await nileReader.outgoingTransactionIds(nile.relayer.address) : []
+    const relayerBefore = await nileReader.outgoingTransactionIds(nile.relayer!.address)
 
     const { response: first, wire, challenge } = await getChallenge(server.resourceUrl, method)
     expect(first.status, 'step 2: status').toBe(402)
@@ -51,7 +51,7 @@ describe('Unactivated payer', () => {
     expect.soft(server.chainWrites(), 'nothing broadcast or sent by the server').toEqual({ broadcast: 0, send: 0, signTransaction: 0 })
     expect.soft(await nileReader.isActivated(payer.address), 'payer still not activated').toBe(false)
     expect.soft(tokenDelta(before, await balances({ payer: payer.address })), 'payer USDT unchanged').toEqual({ payer: 0n })
-    if (nile.relayer) expect.soft(await nileReader.outgoingTransactionIds(nile.relayer.address), 'server fee payer sends nothing').toEqual(relayerBefore)
+    expect.soft(await nileReader.outgoingTransactionIds(nile.relayer!.address), 'server fee payer sends nothing').toEqual(relayerBefore)
   })
 
   // Automates: TC-SIT-016

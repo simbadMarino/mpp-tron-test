@@ -14,6 +14,7 @@
     "test:st": "vitest run tests/st",
     "test:sit": "vitest run tests/sit",
     "test:all": "vitest run tests/st tests/sit",
+    "tc": "vitest run tests/st tests/sit -t",
     "test:tools": "vitest run tests/tools",
     "sdk:sync": "node scripts/sdk.mjs sync",
     "sdk:use": "node scripts/sdk.mjs use",

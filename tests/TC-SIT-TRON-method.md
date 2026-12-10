@@ -30,12 +30,12 @@ Env: Shasta network, local compliance server
 - Server fee payer (spender) and recipient addresses configured
 
 **Steps**
-1. Client requests for resource
+1. (Variant A) Client requests for resource
+2. (Variant B) Configure the SDK for Shasta with credential type "permit2" and a spender, and create the server
 
 **Expected result**
-- Server responds with 402 and Cache-Control: no-store
-- Decoded request has methodDetails.chainId = 2494104990
-- credentialTypes does not include "permit2"; methodDetails has no permit2Address and the request has no splits (no Permit2 deployment on Shasta)
+1. Server responds with 402 and Cache-Control: no-store; decoded request has methodDetails.chainId = 2494104990; credentialTypes does not include "permit2", methodDetails has no permit2Address and the request has no splits
+2. Server creation fails with a configuration error (no Permit2 deployment on Shasta); no challenge is ever served
 
 **Notes**
 - None
