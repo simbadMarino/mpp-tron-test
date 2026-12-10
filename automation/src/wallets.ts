@@ -36,7 +36,9 @@ export function freshAccount(network: NetworkName = 'nile'): Wallet {
 
 /**
  * Sign and broadcast a TRC-20 transfer from `from`, wait until it is included, and return the txID
- * (64 lowercase hex characters, no 0x). Throws when the transaction does not succeed.
+ * (64 lowercase hex characters, no 0x). Throws when the transfer did not happen as SYS-505 defines it:
+ * result SUCCESS and exactly one Transfer event from the token contract, from `from`, to `to`, for
+ * `amount`. What `transfer` returns is not checked (TRON USDT returns false on success).
  */
 export async function sendTrc20(from: Wallet, token: string, to: string, amount: bigint | string): Promise<string> {
   const { transaction } = await from.tronWeb.transactionBuilder.triggerSmartContract(token, 'transfer(address,uint256)',
@@ -46,6 +48,10 @@ export async function sendTrc20(from: Wallet, token: string, to: string, amount:
   if (!(result as { result?: boolean }).result) throw new Error(`Transfer was not accepted by the node: ${JSON.stringify(result)}`)
   const info = await waitForInfo(transaction.txID, from.network)
   if (info.status !== 'success') throw new Error(`Transfer ${transaction.txID} did not succeed (${info.status}).`)
+  const events = await reader(from.network).transfers(transaction.txID)
+  const matches = events.length === 1 && events[0]!.token === token && events[0]!.from === from.address
+    && events[0]!.to === to && events[0]!.value === BigInt(amount)
+  if (!matches) throw new Error(`Transfer ${transaction.txID} has no matching Transfer event: ${JSON.stringify(events, (_, v) => typeof v === 'bigint' ? v.toString() : v)}`)
   return transaction.txID.toLowerCase()
 }
 

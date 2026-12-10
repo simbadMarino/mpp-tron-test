@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { startServer, type TestServer } from '../../src/server.js'
 import { createClientMethod, fetchChallenge, getChallenge, sendCredential } from '../../src/client.js'
-import { chainId, recipient, simulatedTransport, token } from '../../src/sim.js'
+import { chainId, recipient, simulatedTransport, simulatedTronWebTransport, token, type SimFlags, type TransferReturn } from '../../src/sim.js'
+import { expectRejected } from '../../src/sit.js'
 import { receipt } from '../../src/wire.js'
 
 let server: TestServer
@@ -53,4 +54,71 @@ describe('Transaction credential (ST)', () => {
     expect.soft(r?.timestamp, 'timestamp (RFC 3339)').toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/)
     expect.soft(r?.reference, 'reference: 64 lowercase hex characters, no 0x prefix').toMatch(/^[0-9a-f]{64}$/)
   })
+
+  // Automates: TC-ST-003
+  const notSuccessful: Array<[string, string, Partial<SimFlags>]> = [
+    ['A', 'result REVERT', { failed: true }],
+    ['B', 'SUCCESS without Transfer event', { missingLog: true }],
+    ['C', 'Transfer event from another contract', { wrongToken: true }],
+    ['D', 'Transfer event to another address', { wrongRecipient: true }],
+    ['E', 'Transfer event with another value', { wrongAmount: true }],
+  ]
+  for (const [variant, label, flags] of notSuccessful) {
+    test(`TC-ST-003 variant ${variant} settlement rejects a transaction that is not a successful transfer: ${label}`, async () => {
+      Object.assign(sim.flags, flags)
+      const { challenge } = await getChallenge(server.resourceUrl, method)
+      const response = await sendCredential(server.resourceUrl, await method.createCredential({ challenge: challenge! }))
+      await expectRejected(response, 'verification-failed', challenge!.id)
+      expect.soft(sim.counters.broadcasts, 'step 3: broadcast count').toBe(1)
+      expect.soft(server.handlerCalls(), 'step 3: handler did not run').toBe(0)
+    })
+  }
 })
+
+describe('Transfer simulation return value (ST)', () => {
+  const servers: TestServer[] = []
+  afterEach(async () => { await Promise.all(servers.splice(0).map(s => s.close())) })
+
+  async function setup(transferReturn: TransferReturn) {
+    const node = simulatedTronWebTransport(transferReturn)
+    const server = await startServer({ transport: node.transport, currency: token, recipient, amount: '1000000',
+      confirmation: { timeoutMs: 50, pollIntervalMs: 1 } })
+    servers.push(server)
+    const method = createClientMethod({ transport: node.transport, chainId, currency: token, recipients: [recipient], maxAtomicAmount: '1000000' })
+    return { node, server, method }
+  }
+
+  // Automates: TC-ST-004
+  const accepted: Array<[string, TransferReturn, string]> = [
+    ['A', 'true', 'returns true'],
+    ['B', 'empty', 'returns nothing'],
+    ['C', 'false', 'returns false'],
+  ]
+  for (const [variant, transferReturn, label] of accepted) {
+    test(`TC-ST-004 variant ${variant} transfer simulation does not evaluate the return value: ${label}`, async () => {
+      const { node, server, method } = await setup(transferReturn)
+      const { response: first, challenge } = await getChallenge(server.resourceUrl, method)
+      expect(first.status, 'step 1: 402 challenge').toBe(402)
+      const authorization = await method.createCredential({ challenge: challenge! })
+      const response = await sendCredential(server.resourceUrl, authorization)
+      expect.soft(response.status, 'step 3: status').toBe(200)
+      expect.soft(receipt(response)?.status, 'step 3: receipt status').toBe('success')
+      expect.soft(node.counters.broadcasts, 'step 4: broadcast count').toBe(1)
+      expect.soft(server.handlerCalls(), 'step 4: handler ran once').toBe(1)
+    })
+  }
+
+  test('TC-ST-004 variant D transfer simulation does not evaluate the return value: the call reverts', async () => {
+    const { node, server, method } = await setup('revert')
+    const { response: first, challenge } = await getChallenge(server.resourceUrl, method)
+    expect(first.status, 'step 1: 402 challenge').toBe(402)
+    const authorization = await method.createCredential({ challenge: challenge! }).catch(() => undefined)
+    if (authorization) {
+      const response = await sendCredential(server.resourceUrl, authorization)
+      await expectRejected(response, 'verification-failed', challenge!.id)
+    }
+    expect.soft(node.counters.broadcasts, 'step 4: nothing broadcast').toBe(0)
+    expect.soft(server.handlerCalls(), 'step 4: handler did not run').toBe(0)
+  })
+})
+

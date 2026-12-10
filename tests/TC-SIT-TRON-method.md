@@ -135,7 +135,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 
 ## TC-SIT-007 Request flow completes (Nile permit2 approved)
-Covers: SYS-014, SYS-126, SYS-204, SYS-601
+Covers: SYS-014, SYS-126, SYS-204, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
@@ -160,7 +160,8 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 **Expected result**
 - Decoded request: amount = "1500000", currency = TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf; chainId, permit2Address (= Nile canonical CA) and spender are under methodDetails; no TRON fields at the top level
-- Payer USDT -1.5, recipient USDT +1.5, in a single transfer
+- The settling transaction's result is SUCCESS and it carries exactly one Transfer event: emitted by the currency contract, from payer, to recipient, value 1500000
+- Payer USDT -1.5, recipient USDT +1.5
 - No Energy, TRX or Bandwidth is deducted from the payer account
 - The permitWitnessTransferFrom txn's owner_address equals methodDetails.spender; its Energy and Bandwidth are charged to the spender account
 - chainId = 3448148188 in methodDetails.chainId, in the credential source (did:pkh:tron:3448148188:T...), in the TIP-712 domain and in the receipt
@@ -172,7 +173,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 
 ## TC-SIT-008 Request flow completes (Mainnet permit2 approved)
-Covers: SYS-014, SYS-126, SYS-204, SYS-601
+Covers: SYS-014, SYS-126, SYS-204, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
 Status: draft
 Env: Mainnet + real USDT (SIT, spends real funds)
@@ -197,7 +198,8 @@ Env: Mainnet + real USDT (SIT, spends real funds)
 
 **Expected result**
 - Decoded request: amount = "10000", currency = TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t; chainId, permit2Address (= Mainnet canonical CA) and spender are under methodDetails; no TRON fields at the top level
-- Payer USDT -0.01, recipient USDT +0.01, in a single transfer
+- The settling transaction's result is SUCCESS and it carries exactly one Transfer event: emitted by the currency contract, from payer, to recipient, value 10000
+- Payer USDT -0.01, recipient USDT +0.01
 - No Energy, TRX or Bandwidth is deducted from the payer account
 - The permitWitnessTransferFrom txn's owner_address equals methodDetails.spender; its Energy and Bandwidth are charged to the spender account
 - chainId = 728126428 in methodDetails.chainId, in the credential source (did:pkh:tron:728126428:T...), in the TIP-712 domain and in the receipt
@@ -330,7 +332,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 
 ## TC-SIT-013 Splits challenge settles with permit2 credential
-Covers: SYS-212, SYS-213, SYS-601
+Covers: SYS-212, SYS-213, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
@@ -352,8 +354,8 @@ Env: Nile testnet + TRC-20 test token (SIT)
 5. Server responds 200 OK + Payment-Receipt
 
 **Expected result**
-- A single on-chain transaction carries both transfers
-- Transfer events in order: first to the primary recipient (1.0 USDT), then to account B (0.5 USDT)
+- A single on-chain transaction with result SUCCESS carries both transfers
+- Transfer events in order, both emitted by the currency contract from the payer: first to the primary recipient (1.0 USDT), then to account B (0.5 USDT); no other Transfer event
 - Payer -1.5 USDT, primary recipient +1.0 USDT, account B +0.5 USDT
 - No TRX, Energy or Bandwidth is deducted from the payer account
 - Decoded receipt: method = "tron", challengeId = the challenge id, reference = the settling txID, status = "success", numeric chainId
@@ -364,7 +366,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 
 ## TC-SIT-014 Transaction credential settles without resource sponsorship
-Covers: SYS-310, SYS-311, SYS-501
+Covers: SYS-310, SYS-311, SYS-501, SYS-503, SYS-505
 Level: system integration / end-to-end (SIT)
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
@@ -392,6 +394,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 - ref_block_num/ref_block_hash match a Nile block; expiration is later than the signing time and not later than the challenge expires; fee_limit > 0
 - Client made no broadcast call before step 4
 - Receipt reference = the txID of the transaction in the credential (broadcast unchanged); the result is SUCCESS, not OUT_OF_ENERGY
+- The transaction carries exactly one Transfer event: emitted by the currency contract, from payer, to recipient, value 1500000
 - Payer USDT -1.5, recipient USDT +1.5
 - The payer's own Energy/Bandwidth or TRX pays the transaction fees, as shown in the transaction info (energy_usage, net_usage, fee)
 - The server fee payer sends no transaction (no delegation, no top-up, no activation)

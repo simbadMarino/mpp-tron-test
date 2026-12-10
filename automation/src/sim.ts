@@ -20,17 +20,24 @@ const word = (address: Address) => address.slice(2).toLowerCase().padStart(64, '
 export const transferData = (to: Address = recipient, amount = 1_000_000n) =>
   encodeFunctionData({ abi: transferAbi, functionName: 'transfer', args: [to, amount] })
 
-/** A signed TRC-20 transfer in protobuf hex, as a transaction credential carries it. */
-export async function signedTransaction(to: Address, data: Hex, sequence = 1, signer = payerWallet, expires?: string): Promise<Hex> {
+/** An unsigned TriggerSmartContract transaction with raw_data_hex and txID, built offline. */
+function unsignedTransaction(ownerHex: string, contractHex: string, input: string, sequence: number, expiration: number, feeLimit = 100_000_000) {
   const unsigned = { visible: false, raw_data: {
     ref_block_bytes: '1234', ref_block_hash: sequence.toString(16).padStart(16, '0'),
-    expiration: Math.min(Date.now() + 60_000, expires ? Date.parse(expires) : Infinity), timestamp: Date.now(), fee_limit: 100_000_000,
+    expiration, timestamp: Date.now(), fee_limit: feeLimit,
     contract: [{ type: 'TriggerSmartContract', parameter: { type_url: 'type.googleapis.com/protocol.TriggerSmartContract', value: {
-      owner_address: signer.defaultAddress.hex, contract_address: `41${to.slice(2)}`, data: data.slice(2), call_value: 0,
+      owner_address: ownerHex, contract_address: contractHex, data: input, call_value: 0,
     } } }],
   } }
   const protobuf = utils.transaction.txJsonToPb(unsigned)
-  const tx = { ...unsigned, raw_data_hex: utils.transaction.txPbToRawDataHex(protobuf), txID: utils.transaction.txPbToTxID(protobuf).replace(/^0x/, '') }
+  return { ...unsigned, raw_data_hex: utils.transaction.txPbToRawDataHex(protobuf), txID: utils.transaction.txPbToTxID(protobuf).replace(/^0x/, '') }
+}
+
+/** A signed TRC-20 transfer in protobuf hex, as a transaction credential carries it. */
+export async function signedTransaction(to: Address, data: Hex, sequence = 1, signer = payerWallet, expires?: string): Promise<Hex> {
+  const tx = unsignedTransaction(signer.defaultAddress.hex as string, `41${to.slice(2)}`, data.slice(2), sequence,
+    Math.min(Date.now() + 60_000, expires ? Date.parse(expires) : Infinity))
+  const protobuf = utils.transaction.txJsonToPb(tx)
   const signed = await signer.trx.sign(tx as unknown as Types.Transaction)
   for (const signature of signed.signature) protobuf.addSignature(hexToBytes(`0x${signature}`))
   return bytesToHex(protobuf.serializeBinary())
@@ -81,4 +88,48 @@ export function simulatedTransport() {
     blockNumber: async () => flags.currentBlock,
   } as TronTransport
   return { flags, counters, transport }
+}
+
+/** What the simulated token's transfer returns to a constant call (triggerconstantcontract). */
+export type TransferReturn = 'true' | 'empty' | 'false' | 'revert'
+
+/**
+ * A TronWeb bound to no network: the payer's key signs locally, transactions are built offline, and
+ * triggerconstantcontract answers a transfer with the given return and balanceOf with a large balance.
+ * Lets the SDK's own TronWeb transport (createTronWebTransport) run its transfer simulation offline.
+ */
+export function simulatedNode(transferReturn: TransferReturn) {
+  const tronWeb = new TronWeb({ fullHost: 'http://127.0.0.1:1', privateKey: payerKey })
+  const counters = { transferSimulations: 0 }
+  let sequence = 1000
+  ;(tronWeb.fullNode as any).request = async (url: string, body: { data: string }) => {
+    if (url !== 'wallet/triggerconstantcontract') throw new Error(`Unexpected node call: ${url}`)
+    if (body.data.startsWith('a9059cbb')) {
+      counters.transferSimulations++
+      if (transferReturn === 'revert') return { result: { code: 'CONTRACT_EXE_ERROR', message: 'REVERT opcode executed' },
+        energy_used: 500, constant_result: [''], transaction: { ret: [{ contractRet: 'REVERT' }] } }
+      const output = { true: `${'0'.repeat(63)}1`, false: '0'.repeat(64), empty: '' }[transferReturn]
+      return { result: { result: true }, energy_used: 14650, constant_result: [output] }
+    }
+    // balanceOf and any other read: a large value.
+    return { result: { result: true }, energy_used: 500, constant_result: [(10n ** 18n).toString(16).padStart(64, '0')] }
+  }
+  ;(tronWeb.trx as any).getChainParameters = async () => [{ key: 'getEnergyFee', value: 100 }, { key: 'getTransactionFee', value: 1000 }]
+  ;(tronWeb.transactionBuilder as any).triggerSmartContract = async (contract: string, _selector: string, options: { input: string; feeLimit: number }, _params: unknown[], issuer: string) =>
+    ({ result: { result: true }, transaction: unsignedTransaction(TronWeb.address.toHex(issuer), TronWeb.address.toHex(contract), options.input,
+      ++sequence, Date.now() + 60_000, options.feeLimit) })
+  return { tronWeb, counters }
+}
+
+/**
+ * The simulated node of simulatedTransport, but with the SDK's TronWeb transport doing what a real
+ * deployment does with a node: build and sign the client transfer, simulate it (client before signing,
+ * server before broadcasting) and answer constant calls. Broadcast and transaction info stay simulated.
+ */
+export function simulatedTronWebTransport(transferReturn: TransferReturn) {
+  const sim = simulatedTransport()
+  const node = simulatedNode(transferReturn)
+  const sdk = createTronWebTransport(node.tronWeb, { chainId })
+  const transport: TronTransport = { ...sim.transport, call: sdk.call, checkTransfer: sdk.checkTransfer, signTransaction: sdk.signTransaction }
+  return { ...sim, transport, node: node.counters }
 }

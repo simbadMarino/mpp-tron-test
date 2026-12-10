@@ -71,7 +71,7 @@ Automated coverage comes from automated tests in `automation/tests` that automat
 | SYS-303 | source identifies the payer | MUST/SHOULD | Both | ST | review | open | **GAP** | - |
 | SYS-304 | Client validates the challenge before paying | MUST | Client | ST | same | open | **GAP** | - |
 | SYS-305 | Origin display and user confirmation | SHOULD | Client | ST | same | open | **GAP** | - |
-| SYS-310 | Transaction payload | MUST | Client | ST/SIT | adapt | open | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-015 (TC-SIT-TRON-method.md)<br>TC-ST-001 (TC-ST-TRON-method.md) | TC-SIT-014<br>TC-SIT-015<br>TC-ST-001 |
+| SYS-310 | Transaction payload | MUST | Client | ST/SIT | adapt | open | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-015 (TC-SIT-TRON-method.md)<br>TC-ST-001 (TC-ST-TRON-method.md)<br>TC-ST-004 (TC-ST-TRON-method.md) | TC-SIT-014<br>TC-SIT-015<br>TC-ST-001<br>TC-ST-004 |
 | SYS-311 | Transaction validity and fees | MUST | Client | SIT | new | open | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-015 (TC-SIT-TRON-method.md) | TC-SIT-014<br>TC-SIT-015 |
 | SYS-313 | Client sends an application-signed transaction | MUST (project) | Client | ST/SIT | new | n/a | **GAP** | - |
 | SYS-312 | Hash payload | MUST | Client | ST/SIT | adapt | open | TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md) | TC-SIT-019<br>TC-SIT-021 |
@@ -84,11 +84,11 @@ Automated coverage comes from automated tests in `automation/tests` that automat
 | SYS-403 | Hash pre-verification | MUST | Server | ST | adapt | open | TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-020 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md) | TC-SIT-019<br>TC-SIT-020<br>TC-SIT-021 |
 | SYS-404 | Permit2 pre-submit verification | MUST | Server | ST/SIT | adapt | open | **GAP** | - |
 | SYS-405 | Authorization pre-submit verification | MUST | Server | ST/SIT | review | open | **GAP** | - |
-| SYS-501 | Transaction charge flow | MUST | Both | SIT | adapt | open | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-ST-001 (TC-ST-TRON-method.md) | TC-SIT-014<br>TC-ST-001 |
+| SYS-501 | Transaction charge flow | MUST | Both | SIT | adapt | open | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-ST-001 (TC-ST-TRON-method.md)<br>TC-ST-003 (TC-ST-TRON-method.md)<br>TC-ST-004 (TC-ST-TRON-method.md) | TC-SIT-014<br>TC-ST-001<br>TC-ST-003<br>TC-ST-004 |
 | SYS-502 | Hash charge flow | MUST | Both | SIT | adapt | open | TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md) | TC-SIT-019<br>TC-SIT-021 |
-| SYS-503 | On-chain success determination | MUST | Server | SIT | new | open | TC-SIT-019 (TC-SIT-TRON-method.md) | TC-SIT-019 |
+| SYS-503 | On-chain success determination | MUST | Server | SIT | new | open | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-ST-003 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-SIT-014<br>TC-SIT-019<br>TC-ST-003 |
 | SYS-504 | Broadcast rejection handling | MUST | Server | SIT | new | open | **GAP** | - |
-| SYS-505 | Transfer event matching | MUST | Server | SIT | adapt | open | TC-SIT-019 (TC-SIT-TRON-method.md) | TC-SIT-019 |
+| SYS-505 | Transfer event matching | MUST | Server | SIT | adapt | open | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-ST-003 (TC-ST-TRON-method.md)<br>TC-ST-004 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-SIT-014<br>TC-SIT-019<br>TC-ST-003<br>TC-ST-004 |
 | SYS-506 | Confirmation before receipt | MUST/SHOULD | Server | SIT | review | open | **GAP** | - |
 | SYS-507 | Confirmation timeout | MUST (project) | Server | SIT | new | open | **GAP** | - |
 | SYS-508 | Permit2 charge flow | MUST | Both | SIT | adapt | open | **GAP** | - |
@@ -241,5 +241,7 @@ Automated coverage comes from automated tests in `automation/tests` that automat
 | TC-SIT-019 | Hash credential settles with a valid txID | draft | automated | automation/tests/sit/hash.test.ts:23 |
 | TC-SIT-020 | Hash credential rejected when txID already consumed | draft | automated | automation/tests/sit/hash.test.ts:66 |
 | TC-SIT-021 | Hash credential with 0x-prefixed uppercase txID is normalized | draft | automated | automation/tests/sit/hash.test.ts:104 |
-| TC-ST-001 | Transaction credential settles against a simulated node | draft | automated | automation/tests/st/charge-transaction.test.ts:30 |
-| TC-ST-002 | Receipt content on a successful transaction charge | draft | automated | automation/tests/st/charge-transaction.test.ts:46 |
+| TC-ST-001 | Transaction credential settles against a simulated node | draft | automated | automation/tests/st/charge-transaction.test.ts:31 |
+| TC-ST-002 | Receipt content on a successful transaction charge | draft | automated | automation/tests/st/charge-transaction.test.ts:47 |
+| TC-ST-003 | Settlement rejects a transaction that is not a successful transfer | draft | automated | automation/tests/st/charge-transaction.test.ts:58 |
+| TC-ST-004 | Transfer simulation does not evaluate the return value | draft | automated | automation/tests/st/charge-transaction.test.ts:91 |
