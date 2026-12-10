@@ -1,6 +1,7 @@
 ## TC-ST-001 Transaction credential settles against a simulated node
 Covers: SYS-310, SYS-501
 Level: system (ST)
+Priority: P1
 Status: draft
 Env: simulated TRON node (no network, no funds), local compliance server
 
@@ -31,6 +32,7 @@ Env: simulated TRON node (no network, no funds), local compliance server
 ## TC-ST-002 Receipt content on a successful transaction charge
 Covers: SYS-601
 Level: system (ST)
+Priority: P1
 Status: draft
 Env: simulated TRON node (no network, no funds), local compliance server
 
@@ -56,6 +58,7 @@ Env: simulated TRON node (no network, no funds), local compliance server
 ## TC-ST-003 Settlement rejects a transaction that is not a successful transfer
 Covers: SYS-501, SYS-503, SYS-505
 Level: system (ST)
+Priority: P1
 Status: draft
 Env: simulated TRON node (no network, no funds), local compliance server
 
@@ -85,6 +88,7 @@ Env: simulated TRON node (no network, no funds), local compliance server
 ## TC-ST-004 Transfer simulation does not evaluate the return value
 Covers: SYS-310, SYS-501, SYS-505
 Level: system (ST)
+Priority: P1
 Status: draft
 Env: simulated TRON node (no network, no funds), local compliance server
 

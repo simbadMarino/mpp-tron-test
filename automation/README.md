@@ -36,7 +36,21 @@ npm run test:all
 npm run tc -- TC-SIT-005              # one test case, by ID
 npm run tc -- "TC-SIT-01[0-3]"        # a range (the ID is a regular expression)
 npm run tc -- "TC-SIT-(007|013|019)"  # a list
+npm run test:regression               # every P1 test case (ST and SIT)
+npm run prio -- P2                    # one or more priorities: npm run prio -- P1 P2
+npm run prio -- P1 -- tests/st        # P1, ST only (arguments after the second -- go to vitest)
+npm run test:full                     # everything (same as test:all)
 ```
+
+Each manual test case has a `Priority:` line, and it lives only there: `scripts/prio.mjs` reads the
+manual files and turns the wanted priorities into the same ID filter `npm run tc` uses, so test files
+carry no priority of their own and variants follow their case.
+
+| Priority | Meaning |
+|---|---|
+| P1 | R1 MUST happy paths and core rejections: the regression set |
+| P2 | Other R1 cases: SHOULD, edge cases, R1 features waiting on a decision (TC-SIT-015..018, pending D19) |
+| P3 | R2/R3 |
 
 Test files group cases by topic, and every test sets up its own preconditions, so files and tests
 may run in any order. The trace report lists results by test case ID.
@@ -106,8 +120,11 @@ so a plain `npm install github:...` installs an unbuilt package. If the SDK adds
 Test titles start with the TC or AT ID, so `-t "TC-SIT-005"` selects a case and reports read
 one-to-one against the manual specs: `../tests/TC-ST-TRON-method.md` for `tests/st`,
 `../tests/TC-SIT-TRON-method.md` for `tests/sit`. One TC may have several tests (variants). The
-matrix records which test cases are automated; whether they pass is a run result (console, JUnit,
-trace report). Regenerate the matrix from the repository root:
+matrix records which test cases are automated, their priority and release, and the last result of
+each. Every run writes `reports/results/run_<timestamp>.json` (`src/results-reporter.ts`, with or
+without tracing); the tracer takes each case's last result from the latest run that included it, so a
+filtered run (`tc`, `prio`) updates only the cases it ran. `reports/` is git-ignored: regenerate the
+matrix on the machine that ran the tests, from the repository root:
 
 ```sh
 python3 tools/trace.py --write

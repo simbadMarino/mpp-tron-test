@@ -11,7 +11,8 @@ export default defineConfig({
     fileParallelism: false,
     sequence: { concurrent: false },
     testTimeout: Number(process.env.TEST_TIMEOUT_MS ?? 120_000),
-    reporters: process.env.CI ? ['default', 'junit'] : ['default'],
+    // results-reporter writes reports/results/run_<timestamp>.json, read by tools/trace.py for the last result.
+    reporters: process.env.CI ? ['default', 'junit', './src/results-reporter.ts'] : ['default', './src/results-reporter.ts'],
     outputFile: { junit: 'reports/junit.xml' },
   },
 })

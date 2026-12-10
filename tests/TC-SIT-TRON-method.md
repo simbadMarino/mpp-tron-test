@@ -1,6 +1,7 @@
 ## TC-SIT-001 Server issues challenge for Supported networks (Nile)
 Covers: SYS-008, SYS-124
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile network, local compliance server
 
@@ -22,6 +23,7 @@ Env: Nile network, local compliance server
 ## TC-SIT-002 Server issues challenge for Supported networks (Shasta)
 Covers: SYS-008, SYS-014, SYS-124
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Shasta network, local compliance server
 
@@ -44,6 +46,7 @@ Env: Shasta network, local compliance server
 ## TC-SIT-003 Server issues challenges for Supported networks (Mainnet)
 Covers: SYS-008, SYS-124
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Mainnet network, local compliance server
 
@@ -65,6 +68,7 @@ Env: Mainnet network, local compliance server
 ## TC-SIT-004 Server refuses to start for unsupported or mismatched network
 Covers: SYS-008
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Unsupported network / chainId; Nile and Shasta node endpoints
 
@@ -86,6 +90,7 @@ Env: Unsupported network / chainId; Nile and Shasta node endpoints
 ## TC-SIT-005 Server response on unpaid request
 Covers: SYS-101, SYS-102, SYS-104
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet
 
@@ -111,6 +116,7 @@ Env: Nile testnet
 ## TC-SIT-006 Unpaid request has no side effects
 Covers: SYS-120
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -137,6 +143,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-007 Request flow completes (Nile permit2 approved)
 Covers: SYS-014, SYS-126, SYS-204, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -175,6 +182,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-008 Request flow completes (Mainnet permit2 approved)
 Covers: SYS-014, SYS-126, SYS-204, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Mainnet + real USDT (SIT, spends real funds)
 
@@ -213,6 +221,7 @@ Env: Mainnet + real USDT (SIT, spends real funds)
 ## TC-SIT-009 Only TRC-20 tokens as supported currency
 Covers: SYS-202, SYS-203
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -243,6 +252,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-010 Splits challenge rejects transaction credential
 Covers: SYS-212, SYS-701
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -273,6 +283,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-011 Splits challenge rejects authorization credential
 Covers: SYS-212, SYS-701
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-3009 test token (USDC clone) (SIT)
 
@@ -303,6 +314,7 @@ Env: Nile testnet + TRC-3009 test token (USDC clone) (SIT)
 ## TC-SIT-012 Splits challenge rejects hash credential
 Covers: SYS-212, SYS-701
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -334,6 +346,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-013 Splits challenge settles with permit2 credential
 Covers: SYS-212, SYS-213, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -368,6 +381,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-014 Transaction credential settles without resource sponsorship
 Covers: SYS-310, SYS-311, SYS-501, SYS-503, SYS-505
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -406,6 +420,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-015 Transaction credential settles with resource sponsorship
 Covers: SYS-310, SYS-311, SYS-215, SYS-515, SYS-516
 Level: system integration / end-to-end (SIT)
+Priority: P2
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -446,6 +461,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-016 Unactivated payer is rejected when activation is disabled
 Covers: SYS-402, SYS-517, SYS-515, SYS-701
 Level: system integration / end-to-end (SIT)
+Priority: P2
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -477,6 +493,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-017 Server activates and sponsors an unactivated payer
 Covers: SYS-402, SYS-510, SYS-511, SYS-515, SYS-516, SYS-517
 Level: system integration / end-to-end (SIT)
+Priority: P2
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -514,6 +531,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-018 Activation never happens without sponsorship
 Covers: SYS-006, SYS-215, SYS-510, SYS-517
 Level: system integration / end-to-end (SIT)
+Priority: P2
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -542,6 +560,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-019 Hash credential settles with a valid txID
 Covers: SYS-312, SYS-403, SYS-502, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -579,6 +598,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-020 Hash credential rejected when txID already consumed
 Covers: SYS-403, SYS-710, SYS-701
 Level: system integration / end-to-end (SIT)
+Priority: P1
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 
@@ -607,6 +627,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 ## TC-SIT-021 Hash credential with 0x-prefixed uppercase txID is normalized
 Covers: SYS-312, SYS-403, SYS-502, SYS-601
 Level: system integration / end-to-end (SIT)
+Priority: P2
 Status: draft
 Env: Nile testnet + TRC-20 test token (SIT)
 

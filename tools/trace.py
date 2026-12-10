@@ -25,11 +25,15 @@ Conventions
                                                  requirements directly (named by the test title).
                     Automated tests assert the requirement as written: an SDK that does not
                     meet it makes the test fail. Pass/fail is a run result, not a matrix state.
+  tests/*.md       : "Priority: P1|P2|P3" under the TC heading (what to test first; see tests/_template.md).
+                    A TC's release is the earliest release of the requirements it covers.
+  automation/reports/results/run_*.json : test results written by automation/src/results-reporter.ts.
+                    The last result of a TC is taken from the latest run that included it.
 Exit code 1 on unknown requirement IDs referenced by tests and on automated tests naming an
 unknown TC (always), and with --strict also on uncovered open requirements, on tests that
 reference a reference ID instead of a SYS ID, and on source-map inconsistencies.
 """
-import re, sys, pathlib
+import re, sys, json, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ID = r"[A-Z]+-\d+"
@@ -86,11 +90,14 @@ def parse_manual_tcs(tdir):
         for line in f.read_text(encoding="utf-8").splitlines():
             h = re.match(TC_HEADING, line)
             if h:
-                cur = tcs[h[1]] = {"title": h[2].strip(), "status": "", "file": f.name, "covers": []}
+                cur = tcs[h[1]] = {"title": h[2].strip(), "status": "", "file": f.name, "covers": [], "priority": ""}
             elif cur:
                 s = re.match(r"^Status:\s*(\S+)", line)
                 if s:
                     cur["status"] = s[1]
+                p = re.match(r"^Priority:\s*(P[1-3])\b", line)
+                if p:
+                    cur["priority"] = p[1]
                 c = re.search(r"covers:\s*(.*)$", line, re.I)
                 if c:
                     cur["covers"] += re.findall(ID, c[1])
@@ -124,6 +131,59 @@ def parse_automation(adir):
                 item["tc"] = tc[0] if tc else body
             items.append(item)
     return items
+
+def release_num(req):
+    """1, 2 or 3 from the requirement's Release field (R2/R3 counts as 2); None when missing."""
+    m = re.match(r"R(\d)", req.get("release", ""))
+    return int(m[1]) if m else None
+
+def pending_decision(req):
+    """Decision a requirement's release waits on ("Release pending decision D19"), or ''."""
+    m = re.search(r"[Rr]elease pending decision (D\d+)", req.get("note", ""))
+    return m[1] if m else ""
+
+def load_results(rdir):
+    """Last result per TC: {TC: (finished, [(variant, state)])} from the latest run that ran the TC."""
+    runs = []
+    for f in sorted(rdir.glob("run_*.json")) if rdir.exists() else []:
+        try:
+            runs.append(json.loads(f.read_text(encoding="utf-8")))
+        except (ValueError, OSError):
+            print(f"WARNING: unreadable results file {f.name}", file=sys.stderr)
+    latest = {}
+    for run in sorted(runs, key=lambda r: r.get("finished", "")):
+        per = {}
+        for t in run.get("tests", []):
+            m = re.search(r"\b(TC-(?:[A-Za-z]+-)*\d+)\b(?:\s+variant\s+([A-Za-z])\b)?", t.get("name", ""), re.I)
+            if m:
+                per.setdefault(m[1].upper(), []).append(((m[2] or "").upper(), t.get("state", "")))
+        for tc, states in per.items():
+            latest[tc] = (run.get("finished", ""), states)
+    return latest
+
+SHORT = {"passed": "pass", "failed": "fail", "skipped": "skip"}
+
+def tc_result(entry):
+    """(result, date, detail): result is pass, fail, skip or 'not run'; detail lists variants when they differ."""
+    if not entry:
+        return "not run", "", ""
+    when, states = entry
+    values = [s for _, s in states]
+    result = "fail" if "failed" in values else "pass" if "passed" in values else "skip"
+    detail = ""
+    if len(set(values)) > 1:
+        detail = ", ".join(f"{v or '-'} {SHORT.get(s, s)}" for v, s in sorted(states))
+    return result, when[:10], detail
+
+def combine(results):
+    """Result of a requirement from the results of the automated TCs covering it."""
+    if not results:
+        return "-"
+    if "fail" in results:
+        return "fail"
+    if "pass" in results:
+        return "pass"
+    return "skip" if "skip" in results else "not run"
 
 def automation_status(entries):
     """Summarize the automation entries of one TC: automated, blocked, planned."""
@@ -159,6 +219,53 @@ def parse_tests(tdir):
                     links.append((ref, rid, status))
     return links
 
+def render_summary(tcs, tc_state, tc_res, tc_rel, tc_pending, reqs, active, cover, auto_cover, req_prio, req_res):
+    """Status tables and the pending list for R1 / P1."""
+    md = ["## Status by priority", "",
+          "| Priority | Test cases | Automated | Pass | Fail | Skip | Not run |", "|---|---|---|---|---|---|---|"]
+    for p in ["P1", "P2", "P3", ""]:
+        group = [tc for tc, t in tcs.items() if t["priority"] == p]
+        if not group:
+            continue
+        auto = [tc for tc in group if tc_state[tc] == "automated"]
+        count = lambda r: sum(1 for tc in auto if tc_res[tc][0] == r)
+        md.append(f"| {p or 'none'} | {len(group)} | {len(auto)} | {count('pass')} | {count('fail')} | "
+                  f"{count('skip')} | {count('not run')} |")
+    md += ["", "## Status by release (active requirements)", "",
+           "| Release | Requirements | Covered | Covered by P1 | Automated | Pass | Fail | Skip / not run |",
+           "|---|---|---|---|---|---|---|---|"]
+    for n in (1, 2, 3):
+        group = [r for r in active if release_num(r) == n]
+        if not group:
+            continue
+        ids = [r["id"] for r in group]
+        res = [req_res[i] for i in ids]
+        md.append(f"| R{n} | {len(group)} | {sum(1 for i in ids if cover[i])} | "
+                  f"{sum(1 for i in ids if req_prio[i] == 'P1')} | {sum(1 for i in ids if auto_cover[i])} | "
+                  f"{res.count('pass')} | {res.count('fail')} | {res.count('skip') + res.count('not run')} |")
+    md += ["", "## Pending for R1 / P1", ""]
+    r1_must = [r for r in active if release_num(r) == 1 and r["level"].upper().startswith("MUST")]
+    no_p1 = [r for r in r1_must if req_prio[r["id"]] != "P1" and not pending_decision(r)]
+    waiting = [r for r in r1_must if req_prio[r["id"]] != "P1" and pending_decision(r)]
+    p1 = [tc for tc, t in tcs.items() if t["priority"] == "P1"]
+    sections = [
+        ("R1 MUST requirements without a P1 test case",
+         [f"{r['id']} {r['title']}" + (f" (covered by {req_prio[r['id']]})" if req_prio[r["id"]] != "-" else " (no test case)")
+          for r in no_p1]),
+        ("R1 MUST requirements waiting on a decision (no P1 test case expected yet)",
+         [f"{r['id']} {r['title']} (pending {pending_decision(r)})" for r in waiting]),
+        ("P1 test cases not automated", [f"{tc} {tcs[tc]['title']} ({tc_state[tc]})" for tc in p1 if tc_state[tc] != "automated"]),
+        ("P1 test cases failing", [f"{tc} {tcs[tc]['title']}" + (f" ({tc_res[tc][2]})" if tc_res[tc][2] else "")
+                                   for tc in p1 if tc_res[tc][0] == "fail"]),
+        ("P1 test cases skipped or not run", [f"{tc} {tcs[tc]['title']} ({tc_res[tc][0]})"
+                                              for tc in p1 if tc_res[tc][0] in ("skip", "not run")]),
+    ]
+    for title, items in sections:
+        md.append(f"**{title}:** {len(items)}")
+        md += [f"- {i}" for i in items] or []
+        md.append("")
+    return md
+
 def main():
     write, strict = "--write" in sys.argv, "--strict" in sys.argv
     allreqs, not_carried = parse_requirements(ROOT / "requirements")
@@ -168,6 +275,7 @@ def main():
     links = parse_tests(ROOT / "tests")
     tcs = parse_manual_tcs(ROOT / "tests")
     auto = parse_automation(ROOT / "automation" / "tests")
+    results = load_results(ROOT / "automation" / "reports" / "results")
 
     # Automation per manual TC, and automated coverage per requirement.
     by_tc, unknown_tcs = {}, []
@@ -178,6 +286,19 @@ def main():
             unknown_tcs.append(f"  {a['tc']}  <- {a['ref']}")
         by_tc.setdefault(a["tc"], []).append(a)
     tc_state = {tc: automation_status(by_tc.get(tc, [])) for tc in tcs}
+    tc_res = {tc: tc_result(results.get(tc)) if tc_state[tc] == "automated" else ("-", "", "") for tc in tcs}
+    tc_rel, tc_pending = {}, {}
+    for tc, t in tcs.items():
+        covered = [reqs[r] for r in t["covers"] if r in reqs]
+        nums = [n for n in (release_num(r) for r in covered) if n]
+        tc_rel[tc] = f"R{min(nums)}" if nums else "-"
+        tc_pending[tc] = sorted({pending_decision(r) for r in covered} - {""})
+    req_prio, req_res = {}, {}
+    for rid in reqs:
+        by = [tc for tc, t in tcs.items() if rid in t["covers"]]
+        prios = sorted(tcs[tc]["priority"] for tc in by if tcs[tc]["priority"])
+        req_prio[rid] = prios[0] if prios else "-"
+        req_res[rid] = combine([tc_res[tc][0] for tc in by if tc_state[tc] == "automated"])
     auto_cover = {rid: [] for rid in reqs}
     for tc, state in tc_state.items():
         if state == "automated":
@@ -217,6 +338,14 @@ def main():
              f"({pct(covered)}%)",
              f"Automated: {automated} of {len(active)} active requirements ({pct(automated)}%); "
              f"test cases: " + ", ".join(f"{n} {s}" for s, n in sorted(states.items()))]
+    no_prio = [tc for tc, t in tcs.items() if not t["priority"]]
+    if no_prio:
+        lines.append("\nTest cases without a Priority line:")
+        lines += [f"  {tc}" for tc in no_prio]
+    odd = [tc for tc, t in tcs.items() if t["priority"] == "P1" and tc_rel[tc] != "R1"]
+    if odd:
+        lines.append("\nP1 test cases that cover no R1 requirement:")
+        lines += [f"  {tc}  ({tc_rel[tc]})" for tc in odd]
     if unknown_tcs:
         lines.append("\nAutomated tests naming an unknown test case:")
         lines += unknown_tcs
@@ -245,20 +374,32 @@ def main():
               f"{automated}/{len(active)} covered by automated tests.**", "",
               "Automated coverage comes from automated tests in `automation/tests` that automate a test case "
               "(its Covers line applies) or cover requirements directly (AT- tests). "
-              "It shows which requirements have automated tests, not whether they pass: see the test run results.", "",
-              "## Requirements", "",
-              "| Requirement | Title | Level | Role | Verification | TRON | Req status | Covered by | Automated by |",
-              "|---|---|---|---|---|---|---|---|---|"]
+              "Pass/fail comes from the last results below; the full evidence is in the run's trace report.", "",
+              "Priority (on each manual test case): P1 = R1 MUST happy paths and core rejections, the regression "
+              "set (`npm run test:regression`); P2 = other R1 cases (SHOULD, edge cases, R1 features waiting on a "
+              "decision); P3 = R2/R3. A test case's release is the earliest release of the requirements it covers. "
+              "Last result: latest run of `automation` that included the test case (`automation/reports/results`); "
+              "a requirement's result is fail if any automated test case covering it failed.", ""]
+        md += render_summary(tcs, tc_state, tc_res, tc_rel, tc_pending, reqs, active, cover, auto_cover, req_prio, req_res)
+        md += ["## Requirements", "",
+              "| Requirement | Title | Release | Level | Role | Verification | TRON | Req status | Prio | Covered by | Automated by | Last result |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in reqs.values():
             by = "<br>".join(cover[r["id"]]) or "**GAP**"
             ab = "<br>".join(auto_cover[r["id"]]) or "-"
-            md.append(f"| {r['id']} | {r['title']} | {r['level'] or '-'} | {r['role'] or '-'} | "
-                      f"{r['layer'] or '-'} | {r['tron'] or '-'} | {r['status']} | {by} | {ab} |")
-        md += ["", "## Test case automation", "",
-               "| Test case | Title | TC status | Automation | Automated test |", "|---|---|---|---|---|"]
+            rel = (r.get("release") or "-") + (f" (pending {pending_decision(r)})" if pending_decision(r) else "")
+            md.append(f"| {r['id']} | {r['title']} | {rel} | {r['level'] or '-'} | {r['role'] or '-'} | "
+                      f"{r['layer'] or '-'} | {r['tron'] or '-'} | {r['status']} | {req_prio[r['id']]} | {by} | {ab} | "
+                      f"{req_res[r['id']]} |")
+        md += ["", "## Test cases", "",
+               "| Test case | Title | Prio | Release | TC status | Automation | Last result | Run | Automated test |",
+               "|---|---|---|---|---|---|---|---|---|"]
         for tc, t in tcs.items():
             where = "<br>".join(f"{e['ref']}" + (f" [{e['tag']}]" if e["tag"] else "") for e in by_tc.get(tc, [])) or "-"
-            md.append(f"| {tc} | {t['title']} | {t['status'] or '-'} | {tc_state[tc]} | {where} |")
+            res, when, detail = tc_res[tc]
+            rel = tc_rel[tc] + (f" (pending {', '.join(tc_pending[tc])})" if tc_pending[tc] else "")
+            md.append(f"| {tc} | {t['title']} | {t['priority'] or '-'} | {rel} | {t['status'] or '-'} | {tc_state[tc]} | "
+                      f"{res}{f' ({detail})' if detail else ''} | {when or '-'} | {where} |")
         direct = [a for a in auto if a["kind"] == "covers"]
         if direct:
             md += ["", "## Automated tests without a manual test case", "",
