@@ -1,3 +1,8 @@
+# TRON method: system integration test cases (SIT)
+
+**Preconditions for every TC-SIT case**
+- The recipient address and the server fee payer (relayer / Permit2 spender) account are different accounts, so a payment to the recipient can be told apart from one to the fee payer. A case run with both set to the same address is not valid; automation skips it.
+
 ## TC-SIT-001 Server issues challenge for Supported networks (Nile)
 Covers: SYS-008, SYS-124
 Level: system integration / end-to-end (SIT)
@@ -7,7 +12,7 @@ Env: Nile network, local compliance server
 
 **Preconditions**
 - Configure the SDK for Nile testnet network (chainId = 3448148188) with a Nile node endpoint
-- Server fee payer (spender) and recipient addresses configured
+- Server fee payer (spender) and recipient addresses configured, as different accounts
 
 **Steps**
 1. Client requests for resource
@@ -29,7 +34,7 @@ Env: Shasta network, local compliance server
 
 **Preconditions**
 - Configure the SDK for Shasta testnet network (chainId = 2494104990) with a Shasta node endpoint
-- Server fee payer (spender) and recipient addresses configured
+- Server fee payer (spender) and recipient addresses configured, as different accounts
 
 **Steps**
 1. (Variant A) Client requests for resource
@@ -52,7 +57,7 @@ Env: Mainnet network, local compliance server
 
 **Preconditions**
 - Configure the SDK for Mainnet network (chainId = 728126428) with a mainnet node endpoint
-- Server fee payer (spender) and recipient addresses configured
+- Server fee payer (spender) and recipient addresses configured, as different accounts
 
 **Steps**
 1. Client requests for resource
@@ -141,7 +146,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 
 ## TC-SIT-007 Request flow completes (Nile permit2 approved)
-Covers: SYS-014, SYS-126, SYS-204, SYS-503, SYS-505, SYS-601
+Covers: SYS-014, SYS-126, SYS-204, SYS-320, SYS-321, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
 Priority: P1
 Status: draft
@@ -171,6 +176,9 @@ Env: Nile testnet + TRC-20 test token (SIT)
 - Payer USDT -1.5, recipient USDT +1.5
 - No Energy, TRX or Bandwidth is deducted from the payer account
 - The permitWitnessTransferFrom txn's owner_address equals methodDetails.spender; its Energy and Bandwidth are charged to the spender account
+- Decoded credential payload (type "permit2") has permit, transferDetails, witness and signature; permit.nonce is a decimal integer string, permit.deadline a decimal integer string in Unix seconds; permit.permitted has exactly one entry (token = currency, amount = "1500000" or more, decimal string); transferDetails has exactly one entry (to = recipient, requestedAmount = "1500000"); signature is 0x-prefixed hex of 65 bytes
+- Credential witness: challengeHash = keccak256(packed(challenge id, challenge realm)) as 0x-prefixed 32-byte hex; externalId = "" (the request has no externalId)
+- The settling permitWitnessTransferFrom call passes witnessTypeString exactly `PaymentWitness witness)PaymentWitness(bytes32 challengeHash,string externalId)TokenPermissions(address token,uint256 amount)` (no space after any comma), witness = the TIP-712 hash of the credential witness, and owner = payer
 - chainId = 3448148188 in methodDetails.chainId, in the credential source (did:pkh:tron:3448148188:T...), in the TIP-712 domain and in the receipt
 - Decoded receipt: method = "tron", challengeId = the challenge id, reference = the settling txID, status = "success", numeric chainId
 - Resource handler call counter is exactly 1
@@ -180,7 +188,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 
 ## TC-SIT-008 Request flow completes (Mainnet permit2 approved)
-Covers: SYS-014, SYS-126, SYS-204, SYS-503, SYS-505, SYS-601
+Covers: SYS-014, SYS-126, SYS-204, SYS-320, SYS-321, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
 Priority: P1
 Status: draft
@@ -210,6 +218,9 @@ Env: Mainnet + real USDT (SIT, spends real funds)
 - Payer USDT -0.01, recipient USDT +0.01
 - No Energy, TRX or Bandwidth is deducted from the payer account
 - The permitWitnessTransferFrom txn's owner_address equals methodDetails.spender; its Energy and Bandwidth are charged to the spender account
+- Decoded credential payload (type "permit2") has permit, transferDetails, witness and signature; permit.nonce is a decimal integer string, permit.deadline a decimal integer string in Unix seconds; permit.permitted has exactly one entry (token = currency, amount = "10000" or more, decimal string); transferDetails has exactly one entry (to = recipient, requestedAmount = "10000"); signature is 0x-prefixed hex of 65 bytes
+- Credential witness: challengeHash = keccak256(packed(challenge id, challenge realm)) as 0x-prefixed 32-byte hex; externalId = "" (the request has no externalId)
+- The settling permitWitnessTransferFrom call passes witnessTypeString exactly `PaymentWitness witness)PaymentWitness(bytes32 challengeHash,string externalId)TokenPermissions(address token,uint256 amount)` (no space after any comma), witness = the TIP-712 hash of the credential witness, and owner = payer
 - chainId = 728126428 in methodDetails.chainId, in the credential source (did:pkh:tron:728126428:T...), in the TIP-712 domain and in the receipt
 - Decoded receipt: method = "tron", challengeId = the challenge id, reference = the settling txID, status = "success", numeric chainId
 - Resource handler call counter is exactly 1
@@ -344,7 +355,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 
 ## TC-SIT-013 Splits challenge settles with permit2 credential
-Covers: SYS-212, SYS-213, SYS-503, SYS-505, SYS-601
+Covers: SYS-212, SYS-213, SYS-320, SYS-321, SYS-503, SYS-505, SYS-601
 Level: system integration / end-to-end (SIT)
 Priority: P1
 Status: draft
@@ -355,6 +366,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 - TRC20 token configured to USDT (test token)
 - Content fee (amount) configured to 1.5 USDT
 - Splits configured: one split recipient (account B) with 0.5 USDT; primary recipient receives the remaining 1.0 USDT
+- Route configured with externalId "order-tc-sit-013"
 - Payer account activated, with Permit2 allowance of at least 1.5 USDT
 - Server fee payer (spender) account funded with TRX/Energy for one Permit2 batch transfer
 - Record USDT balances of payer, primary recipient and account B
@@ -367,6 +379,9 @@ Env: Nile testnet + TRC-20 test token (SIT)
 5. Server responds 200 OK + Payment-Receipt
 
 **Expected result**
+- Decoded credential payload (type "permit2") has permit, transferDetails, witness and signature; permit.nonce and permit.deadline (Unix seconds) are decimal integer strings; permit.permitted and transferDetails have exactly two entries each, primary first: permitted entries have token = currency and an amount (decimal string) at least the requested amount; transferDetails[0] = primary recipient / "1000000", transferDetails[1] = account B / "500000"; signature is 0x-prefixed hex of 65 bytes
+- Credential witness: challengeHash = keccak256(packed(challenge id, challenge realm)) as 0x-prefixed 32-byte hex; externalId = "order-tc-sit-013", exactly the request's externalId
+- The settling permitWitnessTransferFrom call passes witnessTypeString exactly `PaymentWitness witness)PaymentWitness(bytes32 challengeHash,string externalId)TokenPermissions(address token,uint256 amount)` (no space after any comma), witness = the TIP-712 hash of the credential witness, and owner = payer
 - A single on-chain transaction with result SUCCESS carries both transfers
 - Transfer events in order, both emitted by the currency contract from the payer: first to the primary recipient (1.0 USDT), then to account B (0.5 USDT); no other Transfer event
 - Payer -1.5 USDT, primary recipient +1.0 USDT, account B +0.5 USDT
@@ -654,3 +669,40 @@ Env: Nile testnet + TRC-20 test token (SIT)
 **Notes**
 - Checks that the server accepts the 0x prefix and either letter case and normalizes the ID before comparison and replay checks (charge §5.5).
 - Needs its own transfer; the txID of TC-SIT-019 is already consumed.
+
+
+## TC-SIT-022 Client does not sign permit2 without allowance and balance
+Covers: SYS-322
+Level: system integration / end-to-end (SIT)
+Priority: P1
+Status: draft
+Env: Nile testnet + TRC-20 test token (SIT)
+
+**Preconditions**
+- Configure the SDK for Nile testnet network (chainId = 3448148188, permit2 CA=TEetQ5ohtKF5eAF9ec6jbvdTzcLDsB6jTs)
+- TRC20 token configured to USDT (Nile, TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf)
+- Content fee configured to 1.5 USDT
+- Server fee payer (spender) account funded with TRX/Energy for one Permit2 transfer
+- A fresh payer account (new key), activated with TRX, with no Permit2 allowance unless the variant says otherwise:
+  - Variant A: holds 1.5 USDT and TRX for one TRC-20 transfer; no Permit2 allowance. Server offers credentialTypes ["permit2", "hash"]; client configured with the same types in that order
+  - Variant B: holds 1.5 USDT; no Permit2 allowance. Server offers a splits challenge (account B, 0.5 USDT), so permit2 is the only type; client configured with ["permit2"] and the primary and split recipients
+  - Variant C: holds 0 USDT; Permit2 allowance of 1.5 USDT (approved by the fresh account). Server offers credentialTypes ["permit2", "hash"]; client configured with the same types in that order
+- The client's typed-data signing calls are observable (counter or log)
+- Record fresh payer USDT and Permit2 allowance; recipient (and account B) USDT
+
+**Steps**
+1. Client requests resource
+2. Server responds with 402 (intent "charge", credentialTypes as configured for the variant)
+3. Client creates a credential for the challenge
+4. If the client produced a credential, it retries the request with it
+
+**Expected result**
+- Every variant: the client makes no TIP-712 (typed-data) signature, so no permit2 credential exists; it sends no TRC-20 approve (the SDK client has no configuration for approving)
+- Variant A: the client pays with the next listed type: a hash credential for its own TRC-20 transfer of 1.5 USDT; step 4 returns 200 + Payment-Receipt; fresh payer USDT -1.5, recipient USDT +1.5; Permit2 allowance still 0
+- Variant B: no other type is allowed for splits, so the client creates no credential and sends nothing; no USDT moves; Permit2 allowance still 0
+- Variant C: the client does not sign permit2; the payment is not accepted (no 200, no Payment-Receipt), whether the client stops or tries the next type; no USDT moves
+
+**Notes**
+- The allowance and balance checks happen before signing; a fresh account is used because the main payer already holds a Permit2 allowance.
+- Each run leaves the fresh accounts' leftover TRX (and the variant A/B USDT minus what was paid) on Nile.
+- Variant C: falling back to hash with 0 USDT cannot pay either; SYS-322's wording ("if either does not cover the total amount ... uses the next listed credential type") may need clarifying for the balance case.

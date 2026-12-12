@@ -116,6 +116,6 @@ describe('Splits challenge settles with permit2', () => {
   test('TC-SIT-013 splits challenge settles with permit2 credential', async ctx => {
     requires(ctx, walletsNeeded())
     await permit2Flow(ctx, { network: 'nile', payer: nile.payer!, relayer: nile.relayer!, recipient: nile.recipient!, currency: NILE_USDT,
-      amount: AMOUNT, splits: [{ recipient: nile.splitRecipient!, amount: SPLIT }] }, track)
+      amount: AMOUNT, splits: [{ recipient: nile.splitRecipient!, amount: SPLIT }], externalId: 'order-tc-sit-013' }, track)
   })
 })

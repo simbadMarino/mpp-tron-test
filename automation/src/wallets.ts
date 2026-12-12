@@ -73,3 +73,28 @@ export async function waitBlocks(blocks: number, network: NetworkName = 'nile') 
   const start = await r.blockNumber()
   while (await r.blockNumber() < start + BigInt(blocks)) await new Promise(resolve => setTimeout(resolve, 1_500))
 }
+
+/** Send TRX (in sun) from `from` to `to` and wait until `to` holds at least that much. Activates a fresh address. */
+export async function sendTrx(from: Wallet, to: string, sun: number, timeoutMs = 90_000): Promise<void> {
+  const r = reader(from.network)
+  const before = await r.trxBalanceSun(to)
+  const result = await from.tronWeb.trx.sendTransaction(to, sun)
+  if (!(result as { result?: boolean }).result) throw new Error(`TRX transfer was not accepted by the node: ${JSON.stringify(result)}`)
+  const until = Date.now() + timeoutMs
+  while (await r.trxBalanceSun(to) < before + BigInt(sun)) {
+    if (Date.now() > until) throw new Error(`TRX transfer to ${to} not included after ${timeoutMs} ms.`)
+    await new Promise(resolve => setTimeout(resolve, 2_000))
+  }
+}
+
+/** TRC-20 approve from `from` for `spender`, wait until included with SUCCESS, return the txID. */
+export async function approveToken(from: Wallet, token: string, spender: string, amount: bigint | string): Promise<string> {
+  const { transaction } = await from.tronWeb.transactionBuilder.triggerSmartContract(token, 'approve(address,uint256)',
+    { feeLimit: 100_000_000 }, [{ type: 'address', value: spender }, { type: 'uint256', value: amount.toString() }], from.address)
+  const signed = await from.tronWeb.trx.sign(transaction)
+  const result = await from.tronWeb.trx.sendRawTransaction(signed)
+  if (!(result as { result?: boolean }).result) throw new Error(`Approve was not accepted by the node: ${JSON.stringify(result)}`)
+  const info = await waitForInfo(transaction.txID, from.network)
+  if (info.status !== 'success') throw new Error(`Approve ${transaction.txID} did not succeed (${info.status}).`)
+  return transaction.txID.toLowerCase()
+}
