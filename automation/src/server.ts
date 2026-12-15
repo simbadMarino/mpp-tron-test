@@ -26,8 +26,18 @@ export type ServerOptions = {
   hashPayer?: string
   authorizeHash?: Parameters<typeof serverTron.charge>[0]['authorizeHash']
   authorizationDomain?: { name: string; version: string }
-  /** Per-route options, e.g. the full methodDetails with splits (SDK: "include the complete methodDetails in the route options"). */
-  route?: { methodDetails?: Record<string, unknown>; externalId?: string }
+  /**
+   * Per-route options, e.g. the full methodDetails with splits (SDK: "include the complete methodDetails in the
+   * route options"), meta (sent as opaque), description or expires.
+   */
+  route?: { methodDetails?: Record<string, unknown>; externalId?: string; meta?: Record<string, string>; description?: string; expires?: string; [option: string]: unknown }
+  /**
+   * mppx server options: requiresAuth selects Payment-Authorization for the credential; attestation adds
+   * other-authentication verifiers checked before any payment processing (TC-ST-010).
+   */
+  mppx?: { requiresAuth?: boolean; attestation?: NonNullable<Parameters<typeof ServerMppx.create>[0]['attestation']> }
+  /** After the SDK accepts the payment, the handler denies delivery with this response instead of 200 (TC-ST-011). */
+  denyAfterPayment?: { status: number; body: Record<string, unknown> }
   /**
    * Server parameters the SDK does not define yet (resource sponsorship, account activation). They are
    * passed through unchanged so a test can show whether the SDK honours them.
@@ -48,6 +58,12 @@ export type TestServer = {
   url: string
   /** Paid route. Every other path is unrouted and returns 404. */
   resourceUrl: string
+  /**
+   * Mark the paid resource removed (true) or restored (false). While removed, the application answers 410 Gone
+   * before the payment handler runs, because the handler validates and settles in one call (TC-ST-012). An
+   * application that needs the credential first can call the non-mutating mppx validateCredential() before it.
+   */
+  setRemoved: (removed: boolean) => void
   /** How many times the protected resource handler ran. */
   handlerCalls: () => number
   /** Transactions the server tried to sign, send or broadcast (attempts, accepted by the node or not). */
@@ -80,6 +96,9 @@ export function countWrites(transport: TronTransport): { transport: TronTranspor
   return { transport: counted, writes: () => ({ ...counts }) }
 }
 
+/** Secret key of every test server unless a test sets its own; tests recompute challenge ids with it (TC-ST-005). */
+export const TEST_SECRET = 'automation-test-secret-0123456789abcdef'
+
 /** Builds the SDK payment handler. Throws when the SDK rejects the configuration. */
 export function createPayment(options: ServerOptions, writes = countWrites) {
   const net = networks[options.network ?? 'nile']
@@ -95,7 +114,8 @@ export function createPayment(options: ServerOptions, writes = countWrites) {
   const hashPayer = options.hashPayer
   const authorizeHash = options.authorizeHash ?? (hashPayer ? () => hashPayer : undefined)
   const payment = ServerMppx.create({
-    secretKey: options.secretKey ?? 'automation-test-secret-0123456789abcdef',
+    secretKey: options.secretKey ?? TEST_SECRET,
+    ...(options.mppx ?? {}),
     methods: [serverTron.charge({
       adapter, chainId, currency: options.currency, recipient: options.recipient,
       credentialTypes: options.credentialTypes ?? ['transaction'],
@@ -113,6 +133,7 @@ export async function startServer(options: ServerOptions): Promise<TestServer> {
   const payment = createPayment(options)
   const route = { amount: options.amount, description: 'automation test resource', ...(options.route ?? {}) }
   let calls = 0
+  let removed = false
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost')
@@ -120,10 +141,19 @@ export async function startServer(options: ServerOptions): Promise<TestServer> {
         res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Not found' }))
         return
       }
+      if (removed) {
+        res.writeHead(410, { 'content-type': 'application/problem+json' })
+          .end(JSON.stringify({ type: 'about:blank', title: 'Gone', status: 410, detail: 'The resource no longer exists.' }))
+        return
+      }
       const result = await ServerMppx.toNodeListener(payment.charge(route as Parameters<typeof payment.charge>[0]))(req, res)
       if (result.status !== 200) return
       calls++
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ content: 'paid resource' }))
+      if (options.denyAfterPayment) {
+        res.writeHead(options.denyAfterPayment.status, { 'content-type': 'application/problem+json' }).end(JSON.stringify(options.denyAfterPayment.body))
+        return
+      }
+      res.writeHead(200,{ 'content-type': 'application/json' }).end(JSON.stringify({ content: 'paid resource' }))
     } catch (error) {
       if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json' })
       if (!res.writableEnded) res.end(JSON.stringify({ error: String(error) }))
@@ -135,7 +165,7 @@ export async function startServer(options: ServerOptions): Promise<TestServer> {
   if (!address || typeof address === 'string') throw new Error('Expected a TCP server.')
   const url = `http://127.0.0.1:${address.port}`
   return {
-    url, resourceUrl: `${url}/resource`, handlerCalls: () => calls, chainWrites: payment.chainWrites, server,
+    url, resourceUrl: `${url}/resource`, setRemoved: value => { removed = value }, handlerCalls: () => calls, chainWrites: payment.chainWrites, server,
     close: () => new Promise<void>((resolve, reject) => { server.close(e => e ? reject(e) : resolve()); server.closeAllConnections() }),
   }
 }
