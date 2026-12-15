@@ -1,6 +1,9 @@
 # Requirements: "Payment" HTTP Authentication Scheme (base)
 
-Baseline: `draft-httpauth-payment-01` (9 Sep 2026, expires 13 Mar 2027, Standards Track, individual draft).
+Baseline: `draft-httpauth-payment-01` as published on 8 Dec 2026 (expires 11 Jun 2027, Standards Track, individual draft),
+SHA-256 `37d4b124054a8fe718143951bae5f2165d8ac863bfa9cc19bbf53aad65d21c6b`, stored in `published/`. Requirements were first
+written against the 9 Sep 2026 text and aligned with the 8 Dec 2026 text on 14 Dec 2026 (section references, BASE-006, 010,
+041, 048, 055, and the new BASE-061).
 Chain-agnostic: applies to any payment method, including a TRON method.
 Method-specific drafts (e.g. EVM charge) add to these; see `evm-charge.md`.
 
@@ -58,11 +61,11 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 
 ## BASE-006 Valid payment but policy denial -> 403
 - Spec: §4.2, 4.3
-- Level: MUST
+- Level: MUST/SHOULD
 - Role: Server
 - Layer: M
 - Status: open
-- Text: Payment verified but policy denies access: respond 403 with no challenge. 401 is reserved for authentication failures unrelated to payment.
+- Text: Payment verified but policy denies access: respond 403 with no challenge. 401 is reserved for authentication failures unrelated to payment. After a paid request a 403 means either that payment succeeded but policy denies access, or that other authentication denied access and no payment settled; servers SHOULD say which in the Problem Details body.
 
 ## BASE-007 Error details in Problem Details body
 - Spec: §4.2
@@ -90,12 +93,13 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 - Text: Return 402 when payment is the primary barrier and a challenge can be built; do not return it for missing authentication (401), missing authorization (403), nonexistent resources (404), or when no challenge can be constructed.
 
 ## BASE-010 Authenticate before challenging for payment
-- Spec: §4.4.3
-- Level: SHOULD
+- Spec: §4.4.3.1
+- Level: SHOULD/MUST
 - Role: Server
 - Layer: M/E
 - Status: open
-- Text: When both authentication and payment are required: verify authentication first, return 401 on failure, and issue a 402 Payment challenge only after authentication succeeds.
+- Text: When both other authentication and payment are required: verify the other authentication first; if it is missing or fails, return 401 with that mechanism's challenge (or the error the mechanism defines when it has no challenge); if it verifies but policy denies access, return 403; issue a 402 Payment challenge only after it succeeds; these denials do not include a Payment challenge (SHOULD). On a request carrying a Payment credential, verify other authentication before verifying, consuming or settling the credential; a denial on that basis does not settle the payment, does not consume the challenge or the credential and issues no Payment-Receipt (MUST).
+- Note: §4.4.3.2-4.4.3.4 (field selection, retries, binding other authentication to a challenge) and §11.9 (other authentication credentials) have no BASE entry; they are covered directly by SYS-103, SYS-116, SYS-127 and SYS-807.
 
 ## BASE-011 Challenge syntax
 - Spec: §5.1, App. A
@@ -245,7 +249,8 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 - Layer: V
 - Vector: challenge-id
 - Status: open
-- Text: If HMAC-SHA256 is used: seven positional slots (realm, method, intent, request, expires, digest, opaque) with empty strings for absent optionals, an eighth header slot only when present, joined with '|', HMAC-SHA256 with a server secret, base64url without padding.
+- Text: If HMAC-SHA256 is used: six fixed slots (realm, method, intent, request, expires, digest), then a header slot only when header is present, then an opaque slot that is always present; absent optionals are empty strings; joined with '|' (realm|method|intent|request|expires|digest|opaque, or realm|method|intent|request|expires|digest|header|opaque), HMAC-SHA256 with a server secret, base64url without padding.
+- Note: Corrected 14 Dec 2026: the header slot comes before opaque, as in the published §5.1.2.1.1 and its test vectors (§5.1.2.1.1.1) and in SYS-111. The earlier text put header after opaque.
 
 ## BASE-028 Digest verification
 - Spec: §5.1.3
@@ -363,7 +368,7 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 - Role: Server
 - Layer: M
 - Status: open
-- Text: Types: payment-required, payment-insufficient, payment-expired, verification-failed, malformed-credential, invalid-challenge (402) and method-unsupported (400).
+- Text: Types: payment-required, payment-insufficient, payment-expired, verification-failed, malformed-credential, invalid-challenge, invalid-payload, payment-action-required (402), method-unsupported, bad-request (400) and internal-payment-error (500).
 
 ## BASE-042 Retry-After
 - Spec: §8.3
@@ -419,7 +424,7 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 - Role: Both
 - Layer: E
 - Status: open
-- Text: Credentials and Payment-Receipt are treated as sensitive: not logged or included in errors, debug output or analytics; stored only in memory and cleared after use.
+- Text: Credentials and Payment-Receipt are treated as sensitive, in whichever header carries the credential (Authorization or Payment-Authorization): not logged or included in errors, debug output or analytics; stored only in memory and cleared after use.
 
 ## BASE-049 Challenge-binding secret management
 - Spec: §11.2.2
@@ -475,10 +480,10 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 - Role: Server
 - Layer: E
 - Status: open
-- Text: Servers never require user accounts for payment; methods should offer pseudonymous options.
+- Text: Servers never require user accounts for payment; a resource may still require other authentication for access, as a policy separate from payment; methods should offer pseudonymous options.
 
 ## BASE-056 Intermediary handling of 402
-- Spec: §11.9
+- Spec: §11.10
 - Level: SHOULD/MUST
 - Role: Both
 - Layer: E
@@ -486,7 +491,7 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 - Text: Servers do not rely on intermediary-specific 402 handling; clients handle 402 through any intermediary.
 
 ## BASE-057 Caching headers
-- Spec: §11.10
+- Spec: §11.11
 - Level: MUST
 - Role: Server
 - Layer: V/M
@@ -494,7 +499,7 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 - Text: 402 responses carry Cache-Control: no-store; responses with Payment-Receipt carry Cache-Control: private; when the credential is in a non-Authorization field every response carries private or no-store.
 
 ## BASE-058 Cross-origin and user consent
-- Spec: §11.11
+- Spec: §11.12
 - Level: SHOULD
 - Role: Client
 - Layer: E
@@ -502,7 +507,7 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 - Text: Clients display the requesting origin, require explicit user confirmation, and do not auto-respond to challenges.
 
 ## BASE-059 Rate limiting
-- Spec: §11.12
+- Spec: §11.13
 - Level: SHOULD
 - Role: Server
 - Layer: E
@@ -517,3 +522,10 @@ Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key:
 - Status: open
 - Text: Clients send exactly one Payment credential, in the field selected by the chosen challenge; servers SHOULD reject requests with multiple Payment credentials with 400.
 
+## BASE-061 Valid credential for a resource that no longer exists
+- Spec: §4.2
+- Level: MUST
+- Role: Server
+- Layer: M
+- Status: open
+- Text: When a credential passes validation but the resource no longer exists, the server does not consume the credential or settle the payment and responds 404 or 410 without a challenge. This does not apply to a retry answered with the stored response of a request that already succeeded (§11.4). For payment methods where payment settles before the credential is presented, recovery is defined by the payment method specification.
