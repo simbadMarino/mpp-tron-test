@@ -8,15 +8,16 @@ Charge = one-time transfer per request. Session = escrow payment channel with of
 
 Baseline
 
-The following SHA-256 digests identify the exact plain-text drafts reviewed on 24 November 2026. All three carry that publication date and expire on 28 May 2027.
+The following SHA-256 digests identify the exact plain-text drafts reviewed. base is the text published on 8 December 2026 (expires 11 June 2027), reviewed on 14 December 2026. charge and intent-charge are the texts published on 24 November 2026 (expire 28 May 2027), reviewed on 24 November 2026.
 
 | Spec key | Published text | SHA-256 |
 |---|---|---|
-| base | [draft-httpauth-payment-01](https://paymentauth.org/draft-httpauth-payment-01.txt) | `bd19104ef4a4fe40e028c20d0c51170e0470cf14e3102a0e526b0bc287a81827` |
+| base | [draft-httpauth-payment-01](https://paymentauth.org/draft-httpauth-payment-01.txt), local copy `reference/published/draft-httpauth-payment-01_2026-12-08.txt` | `37d4b124054a8fe718143951bae5f2165d8ac863bfa9cc19bbf53aad65d21c6b` |
 | charge | [draft-evm-charge-00](https://paymentauth.org/draft-evm-charge-00.txt) | `35794b26edbb2420e52e58b4d03063ab356e02bb909af0fc885d125b4ea5b351` |
 | intent-charge | [draft-payment-intent-charge-00](https://paymentauth.org/draft-payment-intent-charge-00.txt), inherited through charge §1.5 | `febf701b839ac7beb7c4a22df9e7895b91e9977c0215b814c98c6987cb28304e` |
 
-- Historical source IDs refer to `base-httpauth-payment.md` (9 Sep 2026) and `evm-charge.md` (2 Nov 2026). Section 19 also maps clauses reviewed directly against the pinned texts.
+- Historical source IDs refer to `base-httpauth-payment.md` (9 Sep 2026, aligned with the 8 Dec 2026 base text on 14 Dec 2026) and `evm-charge.md` (2 Nov 2026). Section 19 also maps clauses reviewed directly against the pinned texts.
+- Re-pin of base, 14 Dec 2026: the previous pin was the 24 Nov 2026 text (SHA-256 `bd19104ef4a4fe40e028c20d0c51170e0470cf14e3102a0e526b0bc287a81827`), which was not archived and could not be compared directly. Against the 8 Dec 2026 text, the requirements already reflected every clause except base §4.2 "valid credential, but resource no longer exists", now SYS-128. The HMAC layout and vectors (§5.1.2.1.1–5.1.2.1.1.1) are unchanged since the 5 Oct 2026 text.
 - tron-charge = `draft-tron-charge.txt` (23 Nov 2026). Its sections 1–10 adapt the EVM method. Section 11 defines TRON resource sponsorship. Sections 12–13 cover IANA and references.
 - session = `draft-evm-session-00` (11 Nov 2026, expires 15 May 2027) -> `evm-session.md` (SES-xxx)
 - sdk    = mpp.dev "Custom payment methods" page, First-party SDK section and Gotchas (read 12 Nov 2026)
@@ -323,7 +324,7 @@ the credential type and is expanded in section 6.
 | (1)-(2) challenge issuance | SYS-101..SYS-115, SYS-119..SYS-125, SYS-127, SYS-201..SYS-215 |
 | (3) client fulfilment | SYS-304, SYS-305, SYS-310..SYS-330 |
 | (4) credential transport | SYS-103, SYS-116..SYS-118, SYS-127, SYS-301..SYS-303, SYS-807 |
-| (5) verification and settlement | SYS-401..SYS-405, SYS-501..SYS-518, SYS-710..SYS-713 |
+| (5) verification and settlement | SYS-128, SYS-401..SYS-405, SYS-501..SYS-518, SYS-710..SYS-713 |
 | (6) success response | SYS-601, SYS-124 |
 | any rejection | SYS-602, SYS-701..SYS-705 |
 
@@ -653,6 +654,19 @@ the credential type and is expanded in section 6.
 - TRON: same
 - Status: open
 - Text: A client retrying with Payment MUST also send the other authentication used on the request that elicited 402 and refresh any required per-request proof. After a 401 it MAY refresh that authentication and resubmit the same Payment credential under its original unexpired challenge. The server MUST process it as a first presentation when other authentication now succeeds. After a 403 the client SHOULD retry this way only if the response explicitly says that other authentication denied access and no payment settled. The client MUST never resend a Payment credential with a different challenge. SYS-121 governs retries of a previously successful operation.
+
+## SYS-128 Valid credential for a resource that no longer exists
+- Spec: base §4.2
+- Level: MUST
+- Role: Server
+- Verification: ST
+- Implementer: app/mppx
+- Release: R1
+- Source: BASE-061
+- TRON: same
+- Status: open
+- Text: When a credential passes validation but the requested resource no longer exists, the server does not consume the challenge or the credential, does not settle the payment, and responds 404 or 410 without a Payment challenge or Payment-Receipt. This does not apply to a retry answered with the stored response of a request that already succeeded (SYS-121).
+- Note: Added with the 8 Dec 2026 base text. For a hash credential the payment settled before the credential was presented (base §4.2 leaves recovery to the method); the transaction ID stays unconsumed, so the client can use it again for matching terms (SYS-512).
 
 # 3. Charge request schema
 
@@ -3035,13 +3049,13 @@ Requirements marked `TRON: review` depend on the decisions still open. Resolve, 
 
 # 19. Source map
 
-The first table maps clauses reviewed against the 24 November snapshots, including clauses without extraction IDs. The following tables retain the historical BASE, EVM and SES carriers.
+The first table maps clauses reviewed against the pinned texts (base 8 December, charge and intent-charge 24 November), including clauses without extraction IDs. The following tables retain the historical BASE, EVM and SES carriers.
 
 | Reviewed clause | SYS requirements |
 |---|---|
 | base §§4.3–4.4.3, 11.9 (other authentication, retries and origin handling) | SYS-103, SYS-116, SYS-121, SYS-122, SYS-127, SYS-512, SYS-807 |
 | base §§5.1.2.1.1–5.1.2.1.1.1, 5.3 (HMAC layout, vectors and receipt encoding) | SYS-111, SYS-601 |
-| base §§4.2, 8.1–8.2 (status and problem types), charge §9 | SYS-101, SYS-122, SYS-602, SYS-701..705 |
+| base §§4.2, 8.1–8.2 (status and problem types), charge §9 | SYS-101, SYS-122, SYS-128, SYS-602, SYS-701..705 |
 | base §§9.2.1, 9.3, 11.2 (unknown fields and inbound TLS) | SYS-110, SYS-801 |
 | charge §§4.2.3, 5.2–5.3, 6.1 (split and signed payload schemas, full witness verification) | SYS-211, SYS-213, SYS-320, SYS-321, SYS-330, SYS-404 |
 | charge §10.3, intent-charge §§8.1–8.2, 8.6 (expected payment terms and recipients) | SYS-203, SYS-205, SYS-210, SYS-214, SYS-304, SYS-305 |
@@ -3113,6 +3127,7 @@ authors, satisfied by the method drafts, not by the SDK).
 | BASE-058 | SYS-305 |  |  |
 | BASE-059 | SYS-806 |  |  |
 | BASE-060 | SYS-118 |  |  |
+| BASE-061 | SYS-128 |  |  |
 
 | Source | Carried by | Source | Carried by | Source | Carried by |
 |---|---|---|---|---|---|
