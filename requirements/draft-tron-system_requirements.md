@@ -1275,15 +1275,15 @@ Permit2 and authorization flows (server submits and pays):
 ## SYS-505 Transfer event matching
 - Spec: charge §6.1 step 4, 6.2 step 10, 6.3 step 9, 6.4 step 4
 - Level: MUST
-- Role: Server
+- Role: Both
 - Verification: SIT
 - Implementer: sdk
 - Release: R1
 - Source: -
 - TRON: adapt
 - Status: open
-- Text: The transaction info contains a Transfer event (topic ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef) whose emitting contract equals currency, whose to equals recipient and whose value equals the expected amount, compared as decoded 20-byte addresses and integers; for permit2 with splits every expected transfer has its own matching event.
-- Note: Shared log check of EVM-028..031. TRON event logs give addresses as 20-byte hex without the 0x41 prefix.
+- Text: The transaction info contains a Transfer event (topic ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef) whose emitting contract equals currency, whose to equals recipient and whose value equals the expected amount, compared as decoded 20-byte addresses and integers; for permit2 with splits every expected transfer has its own matching event. A TRC-20 transfer is successful when its transaction is included with receipt result SUCCESS and this event matches; the value returned by the token's transfer or transferFrom function is not a success criterion. Accordingly, any simulation of a transfer by the client or the server (SYS-511) fails only when the call reverts, runs out of Energy or finds the payer's token balance below amount; its return data (true, false or empty) is not evaluated.
+- Note: Shared log check of EVM-028..031. TRON event logs give addresses as 20-byte hex without the 0x41 prefix. Success definition added 10 Dec 2026 after TC-SIT-014: return values differ between deployed tokens and cannot be relied on. A standard TRC-20 returns true; USDT on Ethereum returns nothing; USDT on TRON returns false although the transfer succeeds (checked on Nile 10 Dec 2026 with a constant call: no revert, 14650 Energy, 32 zero bytes returned). A token that returns false without reverting and moves nothing passes simulation, but no matching event is found, so the payment is rejected; the cost is the fee of that transaction, and the currency allowlist (SYS-006) keeps such tokens out. Same concern for session tokens: decision D13.
 
 ## SYS-506 Confirmation before receipt
 - Spec: charge §7.5
@@ -1359,7 +1359,7 @@ Permit2 and authorization flows (server submits and pays):
 - Source: EVM-041
 - TRON: adapt
 - Status: open
-- Text: Before submitting a server-paid transaction, and before any activation or delegation for a sponsored one, the server simulates the transfer with a constant (read-only) contract call and checks the client's token balance; a failing simulation is rejected with verification-failed and nothing is broadcast; for a sponsored payment the simulation is mandatory, its Energy estimate bounds the delegation (SYS-516), and the server also reads the payer's available Bandwidth (free daily allowance plus staked or delegated Bandwidth) and delegates Bandwidth when it does not cover the transaction size; for a payer it is about to activate (SYS-517), the server counts the free daily Bandwidth of a new account instead, delegates no Bandwidth and does not re-read it after activation; attempts are rate limited per client (SYS-806).
+- Text: Before submitting a server-paid transaction, and before any activation or delegation for a sponsored one, the server simulates the transfer with a constant (read-only) contract call and checks the client's token balance; a failing simulation (as defined in SYS-505: revert, out of Energy or balance too low, return data not evaluated) is rejected with verification-failed and nothing is broadcast; for a sponsored payment the simulation is mandatory, its Energy estimate bounds the delegation (SYS-516), and the server also reads the payer's available Bandwidth (free daily allowance plus staked or delegated Bandwidth) and delegates Bandwidth when it does not cover the transaction size; for a payer it is about to activate (SYS-517), the server counts the free daily Bandwidth of a new account instead, delegates no Bandwidth and does not re-read it after activation; attempts are rate limited per client (SYS-806).
 - Note: Level stays SHOULD for permit2 and authorization as in the EVM draft; for sponsored transactions it is a project MUST, because the server hands resources to the payer. Decision D20 (resolved 23 Nov 2026): the Energy of a TRC-20 transfer depends on whether the recipient already holds the token; a constant call (triggerConstantContract) returns the Energy for the actual recipient, so the estimate needs no separate rule. The free daily Bandwidth covers up to two TRC-20 transfers, but the payer may already have used it. Decision D25 (resolved 25 Nov 2026): an unactivated account has no Bandwidth when read, but gets the free daily allowance (600) on activation, which covers the transfer; the payer is assumed not to spend it in the short time between activation and broadcast.
 
 ## SYS-512 Client does not pay twice
