@@ -146,7 +146,7 @@ Env: local compliance server with a known secret key; simulated TRON node (no ne
 
 **Notes**
 - The SYS-111 layout is a SHOULD; a stateful server with another id scheme passes SYS-111 if it binds the same fields (SYS-112 checks that). mppx 0.15 uses the published layout, so step 4 applies.
-- The vectors come from the published base draft read on 14 December 2026, whose SHA-256 (37d4b124…) differs from the pinned baseline (bd19104e…). The local reference BASE-027 puts header after opaque; the published text and SYS-111 put it before.
+- The vectors come from the pinned base draft (8 December 2026 text, SHA-256 37d4b124…, stored in requirements/reference/published/). The published text, SYS-111 and BASE-027 all put header before opaque.
 - Variant D uses the SDK's challenge function because the SDK's route options cannot put a description inside the request JSON, and two issued challenges never share an id (fresh opaque nonce).
 - Automated: automation/tests/st/challenge-binding.test.ts
 
@@ -376,3 +376,178 @@ Env: simulated TRON node (no network, no funds), local compliance server (mppx N
 - The mppx payment handler validates and settles in one call, so the application checks that the resource exists before calling it (if it needs the validated credential first, mppx `validateCredential()` is non-mutating and the TRON charge method implements it). An application that checks only in the paid handler (after settlement) shows broadcast count 1 in step 5 for Variant A and fails SYS-128.
 - Variant B: the payment settled on-chain before the credential was presented; recovery of that payment is method-defined (base §4.2) and not checked here beyond step 6.
 - Automated: automation/tests/st/removed-resource.test.ts
+
+## TC-ST-013 Charge request carries the shared fields in the required format
+Covers: SYS-201, SYS-106
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001; the client counts signatures and the simulated node counts broadcasts
+- Server route with amount 1000000, description "tc-st-013" and externalId "order-tc-st-013"
+- Client-side challenges are built by hand and signed with the server secret (SDK challenge function), so the server's own checks do not stop them; each one differs from the valid request only in the field under test
+- Variants:
+  - Variant A (server): the challenge the server issues for the route
+  - Variant B (client): amount "1.5"
+  - Variant C (client): amount "-1"
+  - Variant D (client): amount "1e6"
+  - Variant E (client): amount "+1000000"
+  - Variant F (client): currency missing
+  - Variant G (client): recipient missing
+  - Variant H (client): an expires field inside the request JSON, in addition to the expires auth-param
+  - Variant I (client, control): the valid request, built the same way
+
+**Steps**
+1. Variant A: request the resource without credentials and decode the request auth-param
+2. Variants B to I: give the challenge to the SDK client and ask it to create a credential
+3. Check the client signature count and the simulated node broadcast count
+
+**Expected result**
+- Step 1 (A): amount is "1000000" (digits only, no sign, decimal point or exponent); currency and recipient are present; description and externalId are strings; the request JSON has no expires field, and the expires auth-param is present
+- Step 2 (B to H): the client refuses the challenge with an error
+- Step 2 (I): the client creates a credential
+- Step 3 (B to H): signature count 0 and broadcast count 0
+
+**Notes**
+- Variant I shows that the hand-built challenges are otherwise acceptable, so each refusal in B to H comes from the field under test.
+- Description and externalId as non-strings are not tested on the client: the SDK route options accept strings only, and the server side is covered by A.
+- mppx sends description as a top-level auth-param, not inside the request; A checks it only when present in the request.
+- Automated: automation/tests/st/request-fields.test.ts
+
+## TC-ST-014 Client rejects a challenge for a chainId it is not configured for
+Covers: SYS-205
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001; the client is configured for Nile only (chainIds [3448148188]); the client counts signatures and the simulated node counts broadcasts
+- Challenges are built by hand and signed with the server secret; they differ from a valid Nile request only in methodDetails.chainId
+- Variants:
+  - Variant A: chainId 728126428 (mainnet, supported by the SDK but not configured on this client)
+  - Variant B: chainId 2494104990 (Shasta, supported by the SDK but not configured on this client)
+  - Variant C: chainId 3448148189 (not a TRON network)
+  - Variant D (control): chainId 3448148188 (Nile)
+
+**Steps**
+1. Give the challenge to the SDK client and ask it to create a credential
+2. Check the client signature count and the simulated node broadcast count
+
+**Expected result**
+- Step 1 (A to C): the client refuses the challenge with an error
+- Step 1 (D): the client creates a credential
+- Step 2 (A to C): signature count 0 and broadcast count 0
+
+**Notes**
+- The server-side counterpart (a server configured with an unsupported chainId refuses to start) is SYS-008, covered by TC-SIT-004.
+- A and B matter most: a client that checks only "is this a TRON network" would pass C and fail them.
+- Automated: automation/tests/st/request-fields.test.ts
+
+## TC-ST-015 Accepted credential types default and are enforced
+Covers: SYS-206, SYS-701
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001, without splits
+- Variants:
+  - Variant A (server): charge method and route configured without credentialTypes, with authorizeHash configured (required by the SDK for any hash charge)
+  - Variant B (server): credentialTypes ["transaction"]; a hash credential (for a confirmed transfer) and a permit2 credential (signed for a permit2 challenge with the same terms) are sent against the transaction-only challenge
+  - Variant C (client): a hand-built challenge, signed with the server secret, whose methodDetails omits credentialTypes
+
+**Steps**
+1. Variant A: request the resource without credentials and decode the request; then send a transaction credential, and with a second challenge a hash credential for a confirmed transfer on the simulated node
+2. Variant B: send each hand-built credential with the challenge it answers
+3. Variant C: give the challenge to the SDK client and ask it to create a credential
+
+**Expected result**
+- Step 1 (A): credentialTypes in the challenge, if present, contains only values from permit2, authorization, transaction and hash, and includes transaction (MUST) and hash (SHOULD); the transaction credential gets 200 with a Payment-Receipt (MUST); the hash credential gets 200 with a Payment-Receipt (SHOULD)
+- Step 2 (B): each credential gets 402 with a fresh Payment challenge, Problem Details of a payment problem type, and no Payment-Receipt; broadcast count 0
+- Step 3 (C): the client creates a transaction credential (or a hash credential), never permit2 or authorization
+
+**Notes**
+- No splits, so the credential type is the only reason for the rejection in B (TC-SIT-010 to 012 test the same rule with splits, under SYS-212).
+- The SDK server defaults to ["transaction"], plus "hash" when authorizeHash is configured (src/server/Charge.ts:58). A server without authorizeHash cannot accept hash at all, so A configures it.
+- The permit2 payload in B was signed for another challenge, so a server could also reject it for its witness; the automation checks that the rejection reason is the credential type.
+- Automated: automation/tests/st/credential-types.test.ts
+- SYS-701 is checked only for the problem type shape in B; the exact type is not fixed by SYS-206.
+
+## TC-ST-016 Splits total strictly below the amount
+Covers: SYS-210
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001 with credentialTypes ["permit2"], a Permit2 address and spender; amount 1000000; one split to account B
+- The client is configured with the primary recipient and account B as allowed recipients
+- Client-side challenges are built by hand and signed with the server secret
+- Variants:
+  - Variant A (server): split amount 1000000 (equal to amount)
+  - Variant B (server): split amount 1000001 (above amount)
+  - Variant C (client): split amount 1000000
+  - Variant D (client): split amount 1000001
+  - Variant E (server and client, control): split amount 999999
+
+**Steps**
+1. Variants A, B and E: configure the route and request the resource without credentials
+2. Variants C, D and E: give the challenge (E: the one issued in step 1) to the SDK client and ask it to create a credential
+3. Check the client signature count and the simulated node broadcast count
+
+**Expected result**
+- Step 1 (A, B): no Payment challenge is ever issued for the route (configuration error, or a non-402 error response)
+- Step 1 (E): 402 with a challenge whose methodDetails.splits is the configured split
+- Step 2 (C, D): the client refuses the challenge with an error
+- Step 2 (E): the client creates a permit2 credential with two transfers: 1 to the primary recipient and 999999 to account B
+- Step 3 (C, D): signature count 0 and broadcast count 0
+
+**Notes**
+- Several splits whose sum crosses the amount behave like A and B; one split is enough to test the rule.
+- Settling the control credential is not needed here (TC-SIT-013 settles splits on Nile).
+- Offline Permit2: the server's relayer is the Permit2 spender with permission checks that pass; the client signs TIP-712 data locally and reads a large balance and allowance.
+- Automated: automation/tests/st/splits.test.ts
+
+## TC-ST-017 Splits array, entries and memo follow the schema
+Covers: SYS-211, SYS-203
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-016 (permit2, amount 1000000); split amounts are small enough that the total stays below amount
+- The client is configured with the primary recipient and every split recipient as allowed recipients
+- Client-side challenges are built by hand and signed with the server secret
+- Variants (each on the server route and, as a hand-built challenge, on the client unless stated):
+  - Variant A: splits is an empty array
+  - Variant B: a split whose recipient is a Base58Check address with its last character changed (checksum fails)
+  - Variant C: a split whose amount is "1.5"
+  - Variant D: a split whose memo has 257 characters
+  - Variant E (server only, SHOULD): 11 splits
+  - Variant F (control): 10 splits, one with a memo of exactly 256 characters
+
+**Steps**
+1. Server variants: configure the route and request the resource without credentials
+2. Client variants A to D: give the hand-built challenge to the SDK client and ask it to create a credential
+3. Variant F: give the issued challenge to the SDK client and ask it to create a credential
+4. Check the client signature count and the simulated node broadcast count
+
+**Expected result**
+- Step 1 (A to D): no Payment challenge is ever issued for the route
+- Step 1 (E): no Payment challenge is issued (SHOULD)
+- Step 1 (F): 402 with a challenge carrying the 10 splits and the 256-character memo unchanged
+- Step 2 (A to D): the client refuses the challenge with an error
+- Step 3 (F): the client creates a permit2 credential with 11 transfers (primary plus 10 splits), and every permitted token equals the request currency
+- Step 4 (A to D): signature count 0 and broadcast count 0
+
+**Notes**
+- B also exercises SYS-203 (checksum validation) for split recipients. A hex address is not used: SYS-203 allows the SDK to accept 41-prefixed hex in configuration and normalize it.
+- "All transfers use currency" is observed in F through the permit2 permitted tokens; a split cannot name another token in the request schema.
+- 11 splits is only a SHOULD for the server; the client side has no count limit in SYS-211, so E is not run on the client.
+- Automated: automation/tests/st/splits.test.ts

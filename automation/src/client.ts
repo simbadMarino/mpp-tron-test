@@ -72,3 +72,12 @@ export function alterCredential(authorization: string, change: (credential: Cred
   change(credential)
   return Credential.serialize(credential)
 }
+
+/**
+ * A challenge built by hand and signed with the server secret, so it passes the HMAC check but not the
+ * server's own request checks. Tests use it to hand the client terms a conforming server would never issue.
+ */
+export function serverSignedChallenge(issued: { params: Record<string, string> }, request: Record<string, unknown>, secretKey: string): Challenge.Challenge<any, any, any> {
+  const { realm, method, intent, expires } = issued.params
+  return Challenge.from({ realm, method, intent, request, expires, secretKey } as any)
+}

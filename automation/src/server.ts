@@ -18,7 +18,8 @@ export type ServerOptions = {
   recipient: string
   /** Base units, e.g. "1500000" for 1.5 USDT. */
   amount: string
-  credentialTypes?: CredentialType[]
+  /** null leaves credentialTypes out of the charge configuration, so the SDK default applies (TC-ST-015). */
+  credentialTypes?: CredentialType[] | null
   permit2?: { address?: string; spender: string }
   /** Server fee payer: relayer for permit2/authorization, Permit2 spender. */
   relayerPrivateKey?: string
@@ -118,7 +119,7 @@ export function createPayment(options: ServerOptions, writes = countWrites) {
     ...(options.mppx ?? {}),
     methods: [serverTron.charge({
       adapter, chainId, currency: options.currency, recipient: options.recipient,
-      credentialTypes: options.credentialTypes ?? ['transaction'],
+      ...(options.credentialTypes === null ? {} : { credentialTypes: options.credentialTypes ?? ['transaction'] }),
       ...(options.permit2 ? { permit2: options.permit2 } : {}),
       ...(authorizeHash ? { authorizeHash } : {}),
       ...(options.authorizationDomain ? { authorizationDomain: options.authorizationDomain } : {}),

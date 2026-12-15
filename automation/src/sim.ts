@@ -133,3 +133,38 @@ export function simulatedTronWebTransport(transferReturn: TransferReturn) {
   const transport: TronTransport = { ...sim.transport, call: sdk.call, checkTransfer: sdk.checkTransfer, signTransaction: sdk.signTransaction }
   return { ...sim, transport, node: node.counters }
 }
+
+/** A deterministic test address (never fund it), from a one-character key pattern. */
+export const testAddress = (digit: string) => normalizeAddress(TronWeb.address.fromPrivateKey(digit.repeat(64)) as string)
+
+/**
+ * The simulated node with a client that broadcasts its own transfer (hash credentials). Only the client
+ * transport gets a working send; the server's keeps the guard, so a server-side send still fails the test.
+ */
+export function withClientSend(sim: ReturnType<typeof simulatedTransport>): TronTransport {
+  return { ...sim.transport, send: async (to: Address, data: Hex, _from?: Address, onPrepared?: (hash: Hex) => Promise<void>) => {
+    const signed = await sim.transport.signTransaction(to, data)
+    await onPrepared?.((await sim.transport.inspectTransaction(signed)).hash)
+    return sim.transport.broadcast(signed)
+  } } as TronTransport
+}
+
+/**
+ * The simulated node set up for Permit2 (server-paid) charges, offline:
+ * - server: the relayer is the Permit2 spender (a test address), with permission checks that pass;
+ * - client: signs TIP-712 typed data locally with the payer key (counted in counters.signatures) and reads
+ *   a large token balance and Permit2 allowance, and unused nonces, from constant calls.
+ */
+export function permit2Simulation() {
+  const sim = simulatedTransport()
+  const spender = testAddress('5')
+  const server = { ...sim.transport, payer: toBase58Address(spender), checkSigner: async () => {}, canPayFees: async () => true } as TronTransport
+  const signTypedData = createTronWebTransport(payerWallet, { chainId }).signTypedData!
+  const large = `0x${(2n ** 128n).toString(16).padStart(64, '0')}` as Hex
+  const balanceOrAllowance = /^0x(70a08231|dd62ed3e)/
+  const client = { ...sim.transport,
+    signTypedData: (async (data: Parameters<typeof signTypedData>[0]) => { sim.counters.signatures++; return signTypedData(data) }) as typeof signTypedData,
+    call: async (_to: Address, data: Hex) => balanceOrAllowance.test(data) ? large : `0x${'0'.repeat(64)}` as Hex,
+  } as TronTransport
+  return { ...sim, spender, server, client }
+}
