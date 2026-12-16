@@ -30,6 +30,8 @@ Issues 07 to 11 come from the system tests TC-ST-005 to TC-ST-011, run offline a
 Issues 09 to 11 are in mppx, a dependency of the SDK. Issue 12 is a documentation issue from TC-ST-012
 (SYS-128, added with the 8 Dec 2026 base text); that test passes, and no SDK code change is needed.
 Issue 13 comes from TC-ST-013 to TC-ST-017 (`npm run tc -- "TC-ST-01[3-7]"`); it is the only failure among them.
+Issues 14 and 15 come from TC-ST-018 to TC-ST-021 (`npm run tc -- "TC-ST-0(1[89]|2[01])"`). Issue 14 is in mppx;
+issue 15 is in the SDK. TC-ST-020 variant I (authorization) is skipped: authorization is R3.
 
 | # | Issue | Requirements not met | Test cases |
 |---|---|---|---|
@@ -40,6 +42,8 @@ Issue 13 comes from TC-ST-013 to TC-ST-017 (`npm run tc -- "TC-ST-01[3-7]"`); it
 | 11 | [Payment-Receipt is sent with a 403 when the handler denies delivery after settlement](11-receipt-on-post-settlement-403.md) | SYS-122 | TC-ST-011 |
 | 12 | [Docs: the handler examples settle before the app can answer 404/410 for a removed resource](12-docs-removed-resource-before-settlement.md) | SYS-128 (at risk; documentation) | TC-ST-012 (passes) |
 | 13 | [Client signs a challenge whose request carries a duplicate `expires`](13-client-accepts-expiry-inside-request.md) | SYS-201, SYS-106 | TC-ST-013 H |
+| 14 | [Server accepts and settles credentials that are not unpadded base64url](14-credential-base64url-decoded-leniently.md) | SYS-702, SYS-301 | TC-ST-018 D, E |
+| 15 | [Unknown `payload.type` is reported as `malformed-credential` instead of `invalid-payload`](15-unknown-payload-type-malformed-credential.md) | SYS-702 | TC-ST-018 L |
 
 **Not reported:** TC-ST-010 variant A gets 403 instead of 401 when the API key is missing (SYS-103 SHOULD).
 mppx maps an "absent" attestation to 403; this may be a reasonable reading for an attestation that is

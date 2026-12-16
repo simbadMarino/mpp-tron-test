@@ -14,6 +14,21 @@ export const recipient = normalizeAddress(TronWeb.address.fromPrivateKey('3'.rep
 export const token = normalizeAddress(TronWeb.address.fromPrivateKey('4'.repeat(64)) as string)
 export const chainId = networks.nile.chainId
 const transferAbi = parseAbi(['function transfer(address,uint256)'])
+const permit2Abi = parseAbi([
+  'function permitWitnessTransferFrom(((address token,uint256 amount) permitted,uint256 nonce,uint256 deadline) permit,(address to,uint256 requestedAmount) transferDetails,address owner,bytes32 witness,string witnessTypeString,bytes signature)',
+  'function permitWitnessTransferFrom(((address token,uint256 amount)[] permitted,uint256 nonce,uint256 deadline) permit,(address to,uint256 requestedAmount)[] transferDetails,address owner,bytes32 witness,string witnessTypeString,bytes signature)',
+])
+
+/** Transfer logs the Permit2 contract would emit for a permitWitnessTransferFrom call, or undefined for other calls. */
+function permit2Logs(data: Hex) {
+  let call
+  try { call = decodeFunctionData({ abi: permit2Abi, data }) } catch { return undefined }
+  const [permit, details, owner] = call.args as unknown as [{ permitted: any }, any, Address]
+  const permitted = ([] as Array<{ token: Address }>).concat(permit.permitted)
+  return ([] as Array<{ to: Address; requestedAmount: bigint }>).concat(details).map((d, i) => ({
+    address: (permitted[i] ?? permitted[0]!).token.slice(2), topics: [transferTopic, word(owner), word(d.to)], data: d.requestedAmount.toString(16).padStart(64, '0'),
+  }))
+}
 const transferTopic = keccak256(toBytes('Transfer(address,address,uint256)')).slice(2)
 const word = (address: Address) => address.slice(2).toLowerCase().padStart(64, '0')
 
@@ -77,6 +92,8 @@ export function simulatedTransport() {
       if (flags.rpcFailure) throw new Error('simulated RPC outage')
       const tx = txs.get(hash)
       if (!tx || flags.pending) return {}
+      const relayed = permit2Logs(tx.data)
+      if (relayed) return { id: hash.slice(2), blockNumber: 100, blockTimeStamp: Date.now(), receipt: { result: flags.failed ? 'REVERT' : 'SUCCESS' }, log: relayed }
       const { args } = decodeFunctionData({ abi: transferAbi, data: tx.data })
       return { id: hash.slice(2), blockNumber: 100, blockTimeStamp: Date.now(), receipt: { result: flags.failed ? 'REVERT' : 'SUCCESS' },
         log: flags.missingLog ? [] : [{ address: (flags.wrongToken ? recipient : tx.to).slice(2),
@@ -158,13 +175,18 @@ export function withClientSend(sim: ReturnType<typeof simulatedTransport>): Tron
 export function permit2Simulation() {
   const sim = simulatedTransport()
   const spender = testAddress('5')
-  const server = { ...sim.transport, payer: toBase58Address(spender), checkSigner: async () => {}, canPayFees: async () => true } as TronTransport
   const signTypedData = createTronWebTransport(payerWallet, { chainId }).signTypedData!
   const large = `0x${(2n ** 128n).toString(16).padStart(64, '0')}` as Hex
   const balanceOrAllowance = /^0x(70a08231|dd62ed3e)/
+  const constantCall = async (_to: Address, data: Hex) => balanceOrAllowance.test(data) ? large : `0x${'0'.repeat(64)}` as Hex
+  // The relayer (spender) signs the transactions the server submits, with its own key and sequence.
+  const spenderWallet = new TronWeb({ fullHost: 'http://127.0.0.1:1', privateKey: '5'.repeat(64) })
+  let serverSequence = 10_000
+  const server = { ...sim.transport, payer: toBase58Address(spender), checkSigner: async () => {}, canPayFees: async () => true, call: constantCall,
+    signTransaction: (to: Address, data: Hex, expires?: string) => signedTransaction(to, data, ++serverSequence, spenderWallet, expires) } as TronTransport
   const client = { ...sim.transport,
     signTypedData: (async (data: Parameters<typeof signTypedData>[0]) => { sim.counters.signatures++; return signTypedData(data) }) as typeof signTypedData,
-    call: async (_to: Address, data: Hex) => balanceOrAllowance.test(data) ? large : `0x${'0'.repeat(64)}` as Hex,
+    call: constantCall,
   } as TronTransport
   return { ...sim, spender, server, client }
 }

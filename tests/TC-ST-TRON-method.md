@@ -551,3 +551,159 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 - "All transfers use currency" is observed in F through the permit2 permitted tokens; a split cannot name another token in the request schema.
 - 11 splits is only a SHOULD for the server; the client side has no count limit in SYS-211, so E is not run on the client.
 - Automated: automation/tests/st/splits.test.ts
+
+## TC-ST-018 Credential encoding and fields
+Covers: SYS-301, SYS-702
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server; offline Permit2 for the permit2 client
+
+**Preconditions**
+- Same setup as TC-ST-001; the server offers the credential type under test; the simulated node counts broadcasts
+- Client variants (SDK client, one credential each):
+  - Variant A: transaction
+  - Variant B: hash
+  - Variant C: permit2
+- Server variants (sent as the Authorization value for a fresh challenge; each starts from a valid transaction credential whose echoed challenge carries the route description "tc-st-018 ???"):
+  - Variant D: the base64url value with "=" padding added
+  - Variant E: the value in standard base64 ("+" and "/" in place of "-" and "_")
+  - Variant F: base64url of a text that is not JSON
+  - Variant G: base64url of a JSON array instead of an object
+  - Variant H: challenge field missing
+  - Variant I: challenge is a string
+  - Variant J: payload field missing
+  - Variant K: payload is a string
+  - Variant L: payload.type is "cheque" (unknown type)
+  - Variant M (control): the valid credential with two spaces after "Payment"
+
+**Steps**
+1. Variants A to C: client creates the credential; take the Authorization value it produces
+2. Split the value into scheme and token, decode the token as base64url without padding, and parse the JSON
+3. Variants D to M: send the credential and read the response
+4. Check the simulated node broadcast count
+
+**Expected result**
+- Step 2 (A to C): the scheme is "Payment" followed by one or more spaces; the token uses only A-Z, a-z, 0-9, "-" and "_" (no padding); the JSON is an object whose challenge and payload are objects and whose source, if present, is a string
+- Step 3 (D to K): 402 with a fresh Payment challenge, Problem Details type https://paymentauth.org/problems/malformed-credential, and no Payment-Receipt
+- Step 3 (L): 402 with a fresh Payment challenge, Problem Details type https://paymentauth.org/problems/invalid-payload, and no Payment-Receipt
+- Step 3 (M): 200 with a Payment-Receipt
+- Step 4: broadcast count 0 after D to L; 1 after M
+
+**Notes**
+- SYS-301 allows one or more spaces between the scheme and the token, so M must be accepted.
+- L is SYS-702's charge clause (an unknown payload.type is invalid-payload, not malformed-credential).
+- E needs characters that standard base64 encodes as "+" or "/"; plain JSON text has none, so the route description contains "???" (0x3F encodes to "/"). Without it, E would send the same bytes as a valid credential.
+- Automated: automation/tests/st/credential-encoding.test.ts
+
+## TC-ST-019 Client echoes the challenge object
+Covers: SYS-302
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001
+- Variants:
+  - Variant A: challenge with a description (route description "tc-st-019") and no header
+  - Variant B: challenge with header="Payment-Authorization" (server option requiresAuth)
+  - Variant C: challenge without header and without description
+  - Variant D: challenge with a digest, built by hand and signed with the server secret (the server never sends digest)
+
+**Steps**
+1. Obtain the challenge (A to C: request the resource; D: build it) and keep its auth-params exactly as sent
+2. Client creates a transaction credential for it
+3. Decode the credential's echoed challenge
+
+**Expected result**
+- Step 3 (all): id, realm, method, intent and request equal the challenge's auth-params byte for byte; expires and opaque equal them when present
+- Step 3 (A): description equals the challenge's description
+- Step 3 (B): header is "Payment-Authorization"
+- Step 3 (C): there is no header field and no description field
+- Step 3 (D): digest equals the challenge's digest
+
+**Notes**
+- TC-ST-007 checks the same core fields for a challenge with unknown parameters (SYS-108, SYS-110); this case covers the optional fields.
+- Whether the server then accepts the credential is not checked here (TC-ST-006, TC-ST-009).
+- Automated: automation/tests/st/challenge-echo.test.ts
+
+## TC-ST-020 source identifies the payer
+Covers: SYS-303
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server; offline Permit2
+
+**Preconditions**
+- Same setup as TC-ST-001 on Nile (chainId 3448148188; hex 0xcd8690dc); payer P; another test address Q
+- Server-side variants send a valid credential whose source is replaced before sending (the echoed challenge is not changed)
+- Variants:
+  - Variant A (client, permit2, MUST): the source the client sends
+  - Variant B (client, transaction, SHOULD): the source the client sends
+  - Variant C (client, hash, SHOULD): the source the client sends
+  - Variant D (server, permit2): source did:pkh:tron:0xcd8690dc:P (deprecated hex chain reference)
+  - Variant E (server, transaction): source did:pkh:tron:0xcd8690dc:P
+  - Variant F (server, permit2): source did:pkh:tron:728126428:P (another chain)
+  - Variant G (server, transaction): source did:pkh:tron:728126428:P
+  - Variant H (server, permit2): source did:pkh:tron:3448148188:Q (not the signer)
+  - Variant I (server, authorization): source naming an address that is not the signer (skipped, see Notes)
+
+**Steps**
+1. Variants A to C: client creates the credential; decode it and read source
+2. Variants D to I: send the changed credential and read the response
+3. Check the simulated node broadcast count
+
+**Expected result**
+- Step 1 (A): source is did:pkh:tron:3448148188:P (decimal chain reference, Base58 address)
+- Step 1 (B, C): source is present and is did:pkh:tron:3448148188:P
+- Step 2 (D, E): 200 with a Payment-Receipt (the hex chain reference is accepted and normalized)
+- Step 2 (F, G, H, I): 402 with a fresh Payment challenge and no Payment-Receipt
+- Step 3: one broadcast for each of D and E; none for F to I
+
+**Notes**
+- Variant I is skipped: authorization is R3 and no EIP-3009 token is configured (see TC-SIT-011). Enable it when SYS-208 is in scope.
+- For transaction credentials the signer comes from the transaction itself; G still expects a rejection, because the SYS-303 note says the server rejects a source whose normalized chain reference differs from the challenge chainId.
+- TC-SIT-007, 008 and 013 check the permit2 source on Nile and mainnet; this case adds the server side and the other types offline.
+- Offline Permit2 settlement: the simulated node answers a permitWitnessTransferFrom call with one Transfer log per transfer detail, as the Permit2 contract emits.
+- Automated: automation/tests/st/source.test.ts (variant I as a skipped test)
+
+## TC-ST-021 Client validates the challenge before paying
+Covers: SYS-304, SYS-106
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key; offline Permit2
+
+**Preconditions**
+- Same setup as TC-ST-001; client configured for Nile, currency T (the test token), recipients R (primary) and B (split), maxAtomicAmount 1000000; the client counts signatures and the simulated node counts broadcasts
+- Challenges are built by hand and signed with the server secret; each differs from a valid challenge only in the term under test
+- Variants:
+  - Variant A: amount 1000001 (above maxAtomicAmount)
+  - Variant B: currency is another TRC-20 address (not in currencies)
+  - Variant C: primary recipient is an address not in recipients
+  - Variant D (permit2): splits to B and to an address not in recipients
+  - Variant E: chainId 728126428 (mainnet, not configured)
+  - Variant F (permit2): splits total equal to amount
+  - Variant G: expires one minute in the past (transaction)
+  - Variant H: expires one minute in the past (permit2)
+  - Variant I (permit2, control): valid challenge whose expires is 10 minutes ahead
+  - Variant J (transaction, control): valid challenge whose expires is 30 seconds ahead (shorter than the default transaction lifetime)
+
+**Steps**
+1. Give the challenge to the SDK client and ask it to create a credential
+2. Check the client signature count and the simulated node broadcast count
+3. Variants I and J: decode the credential
+
+**Expected result**
+- Step 1 (A to H): the client refuses the challenge with an error
+- Step 2 (A to H): signature count 0 and broadcast count 0
+- Step 3 (I): permit.deadline is at most the earlier of the challenge expires and 5 minutes after signing (here: 5 minutes after signing)
+- Step 3 (J): the signed transaction's expiration is at most the earlier of the challenge expires and 5 minutes after signing (here: the challenge expires)
+
+**Notes**
+- E and F repeat checks also made under SYS-205 (TC-ST-014) and SYS-210 (TC-ST-016), so that SYS-304 is verified on its own.
+- The validity-window rule is D26 (resolved 15 Dec 2026): refuse expired challenges; every signed authorization ends at the earlier of the challenge expiry and 5 minutes after signing. G and H also check SYS-106 (never submit for an expired challenge).
+- A far-future expires is not refused under D26; I shows that the signature is still bounded.
+- Transaction variants use the SDK's own TronWeb transaction builder against the simulated node, so the expiry handling checked in G and J is the SDK's.
+- Automated: automation/tests/st/client-validation.test.ts
