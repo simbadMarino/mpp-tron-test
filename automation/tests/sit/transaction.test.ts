@@ -49,6 +49,10 @@ describe('Transaction credential', () => {
     // Steps 5-6.
     expect(response.status, 'step 6: status').toBe(200)
     const { txId } = expectReceipt(response, wire!.params.id!)
+    // SYS-506: when the 200 arrives the transaction is already in a block with result SUCCESS.
+    const atReceipt = await nileReader.transactionInfo(txId)
+    expect.soft(atReceipt?.blockNumber, 'at receipt time: transaction is in a block').toBeDefined()
+    expect.soft(atReceipt?.status, 'at receipt time: result SUCCESS').toBe('success')
     expect.soft(txId, 'receipt reference = txID of the credential transaction (broadcast unchanged)').toBe(hash.replace(/^0x/, '').toLowerCase())
     expect.soft(server.chainWrites(), 'server writes: one broadcast of the client transaction').toEqual({ broadcast: 1, send: 0, signTransaction: 0 })
 

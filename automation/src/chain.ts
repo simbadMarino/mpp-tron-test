@@ -96,6 +96,23 @@ export function reader(network: NetworkName = 'nile') {
       const body = (await res.json()) as { contract_address?: string; bytecode?: string }
       return Boolean(body.contract_address || body.bytecode)
     },
+    /**
+     * Constant (read-only) contract call through wallet/triggerconstantcontract, answered by the node as is:
+     * reverted is true when the node reports a revert or a contract execution error. Nothing is sent on chain.
+     */
+    async constantCall(contract: string, data: `0x${string}`, owner: string): Promise<{ reverted: boolean; output: string; message: string }> {
+      const res = await fetch(`${networks[network].fullHost}/wallet/triggerconstantcontract`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(env.tronProApiKey ? { 'TRON-PRO-API-KEY': env.tronProApiKey } : {}) },
+        body: JSON.stringify({ owner_address: owner, contract_address: contract, data: data.slice(2), call_value: 0, visible: true }),
+      })
+      if (!res.ok) throw new Error(`wallet/triggerconstantcontract: HTTP ${res.status}`)
+      const body = (await res.json()) as { result?: { result?: boolean; code?: string; message?: string }; constant_result?: string[]; transaction?: { ret?: Array<{ contractRet?: string }> } }
+      let message = body.result?.message ?? ''
+      if (/^(?:[0-9a-fA-F]{2})+$/.test(message)) message = Buffer.from(message, 'hex').toString('utf8')
+      const reverted = body.result?.code === 'CONTRACT_EXE_ERROR' || /revert/i.test(message) || Boolean(body.transaction?.ret?.some(r => r.contractRet === 'REVERT'))
+      return { reverted, output: body.constant_result?.[0] ?? '', message }
+    },
     /** EIP-3009 authorizationState(authorizer, nonce) of a TRC-3009 token. */
     async authorizationUsed(token: string, authorizer: string, nonce: `0x${string}`): Promise<boolean> {
       return await client.readContract({ account: addr(authorizer), address: addr(token), abi: eip3009, functionName: 'authorizationState', args: [addr(authorizer), nonce] }) as boolean

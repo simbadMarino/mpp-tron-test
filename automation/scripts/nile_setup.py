@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create and maintain the Nile test accounts that SIT preconditions need (TC-SIT-023, TC-SIT-024).
+"""Create and maintain the Nile test accounts that SIT preconditions need (TC-SIT-023, TC-SIT-024, TC-SIT-025).
 
 A funder wallet (NILE_FUNDER_PRIVATE_KEY in automation/.env) pays for everything. The script generates
 each account's keys once, stores them in automation/.nile-accounts.json (git-ignored, mode 600), and on
@@ -34,6 +34,10 @@ USDT_DECIMALS = 6
 SUN = 1_000_000
 FEE_LIMIT = 100 * SUN
 TRX_MARGIN = 5  # TRX kept above the computed need (Bandwidth, rounding)
+# Bandwidth draining (account P0, TC-SIT-025 D). A TRX transfer takes about 267 bytes of Bandwidth and a signed
+# TRC-20 transfer about 345; free daily Bandwidth is 600 and recovers over 24 hours.
+TRX_TX_BYTES = 280  # room one TRX transfer needs, with margin
+TRC20_TX_BYTES = 340  # P0 must be left with less free Bandwidth than one TRC-20 transfer needs
 CALL_TRX = 20  # TRX budgeted for the Energy of one approve or transfer the account signs during setup
 
 # Contract types used in permission operations (TRON protocol numbering).
@@ -86,6 +90,7 @@ class AccountSpec:
     allowance: Decimal | None = None  # Permit2 allowance for USDT, set exactly
     owner: Permission | None = None  # None: permissions are left as created
     actives: list[Permission] = field(default_factory=list)  # ids 2, 3, ... in this order
+    drain_bandwidth: bool = False  # True: keep 0 TRX and less free Bandwidth than one TRC-20 transfer (trx is ignored)
 
 
 # Desired state per account. Balances cover one full run of every TC that uses the account, so a
@@ -95,7 +100,7 @@ ACCOUNTS = [
                 ["K1", "K2", "K3"], trx=60, usdt=Decimal("3.0"), allowance=Decimal("1.5"),
                 owner=Permission(["K1", "K2", "K3"], 2),
                 actives=[Permission(["K1", "K2", "K3"], 2, OPS_WITH_TRIGGER)]),
-    AccountSpec("Z", "owner key rotated: original key Ko removed, new key Kn", ["TC-SIT-023", "TC-SIT-024"],
+    AccountSpec("Z", "owner key rotated: original key Ko removed, new key Kn", ["TC-SIT-023", "TC-SIT-024", "TC-SIT-025"],
                 ["Ko", "Kn"], trx=60, usdt=Decimal("3.0"), allowance=Decimal("1.5"),
                 owner=Permission(["Kn"]), actives=[Permission(["Kn"], 1, OPS_WITH_TRIGGER)]),
     AccountSpec("Y", "active permission 2 without TriggerSmartContract (Ka2), 3 with it (Ka3)", ["TC-SIT-023"],
@@ -112,6 +117,8 @@ ACCOUNTS = [
                 ["K"], trx=30, usdt=Decimal("1.0"), usdt_exact=True, allowance=Decimal("1.5")),
     AccountSpec("F2", "unmodified; balance 1.5; allowance 1.0 below the total", ["TC-SIT-024"],
                 ["K"], trx=30, usdt=Decimal("1.5"), allowance=Decimal("1.0")),
+    AccountSpec("P0", "no resources: 1.5 USDT, 0 TRX, free Bandwidth below one TRC-20 transfer (run apply just before the run)",
+                ["TC-SIT-025"], ["K"], trx=0, usdt=Decimal("1.5"), drain_bandwidth=True),
 ]
 
 
@@ -267,7 +274,7 @@ def permissions_match(account: dict | None, desired: dict) -> bool:
 
 @dataclass
 class Step:
-    kind: str  # generate | trx | usdt | return | approve | permissions
+    kind: str  # generate | trx | usdt | return | approve | permissions | drain
     description: str
     trx_from_funder: Decimal = Decimal(0)
     usdt_from_funder: Decimal = Decimal(0)
@@ -301,6 +308,9 @@ def plan_account(nile: Nile, spec: AccountSpec, entry: dict | None) -> list[Step
     approve = spec.allowance is not None and allowance_have != spec.allowance
     give_back = spec.usdt_exact and usdt_have > spec.usdt
 
+    if spec.drain_bandwidth:
+        return steps + plan_drain(nile, spec, address, account, usdt_have)
+
     # TRX the account itself spends during setup: Energy for its calls, the permission fee, and the
     # multi-signature fee on each transaction it signs while multi-signature.
     own_calls = int(approve) + int(give_back)
@@ -322,6 +332,46 @@ def plan_account(nile: Nile, spec: AccountSpec, entry: dict | None) -> list[Step
     if update:
         steps.append(Step("permissions", "update account permissions"))
     return steps
+
+
+def free_bandwidth(nile: Nile, address: str) -> int:
+    res = nile.client.get_account_resource(address)
+    return max(0, int(res.get("freeNetLimit", 0)) - int(res.get("freeNetUsed", 0)))
+
+
+def plan_drain(nile: Nile, spec: AccountSpec, address: str | None, account: dict | None, usdt_have: Decimal) -> list[Step]:
+    """P0: activated with 1 TRX if new, USDT from the funder, then its own TRX transfers use up its free Bandwidth."""
+    steps: list[Step] = []
+    balance = nile.trx(address) if account else Decimal(0)
+    free = free_bandwidth(nile, address) if account else 600
+    if not account or (balance == 0 and free >= TRC20_TX_BYTES):
+        steps.append(Step("trx", "send 1 TRX (activation, and the TRX the draining transfers move back)", trx_from_funder=Decimal(1)))
+        balance += 1
+    if usdt_have < spec.usdt:
+        steps.append(Step("usdt", f"send {spec.usdt - usdt_have} USDT (have {usdt_have}, need {spec.usdt})",
+                          usdt_from_funder=spec.usdt - usdt_have))
+    if balance > 0 or free >= TRC20_TX_BYTES:
+        steps.append(Step("drain", f"use up free Bandwidth ({free} left) and return its {balance} TRX to the funder"))
+    return steps
+
+
+def drain(nile: Nile, address: str, private_key: str, funder: str) -> str:
+    """Send TRX back to the funder until the free Bandwidth is below one TRC-20 transfer and the balance is 0.
+    Every transfer is paid from free Bandwidth; the last one moves the whole balance."""
+    key = nile.private_key(private_key)
+    last = ""
+    for _ in range(5):
+        free = free_bandwidth(nile, address)
+        sun = int(nile.trx(address) * SUN)
+        if sun == 0 and free < TRC20_TX_BYTES:
+            return last
+        if free < TRX_TX_BYTES:
+            raise SetupError(f"P0 {address} holds {sun} sun but only {free} free Bandwidth: wait for it to recover and run apply again.")
+        if sun == 0:
+            raise SetupError(f"P0 {address} has no TRX to send but {free} free Bandwidth left; run apply again.")
+        amount = 1 if free >= 2 * TRX_TX_BYTES else sun
+        last = send(nile.client.trx.transfer(address, funder, amount).build().sign(key), False)
+    raise SetupError(f"P0 {address}: Bandwidth not drained after 5 transfers.")
 
 
 def sign_as_owner(nile: Nile, txn, address: str, keyring: dict[str, str]):
@@ -364,6 +414,9 @@ def apply_account(nile: Nile, spec: AccountSpec, entry: dict, funder: str, funde
         elif step.kind == "approve":
             txn = nile.usdt.functions.approve(PERMIT2_NILE, to_units(spec.allowance)).with_owner(address).fee_limit(FEE_LIMIT).build()
             txid = send(sign_as_owner(nile, txn, address, keyring), True)
+        elif step.kind == "drain":
+            txid = drain(nile, address, entry["keys"][spec.keys[0]]["private_key"], funder)
+            print(f"  {spec.name}: now {nile.trx(address)} TRX, {free_bandwidth(nile, address)} free Bandwidth")
         elif step.kind == "permissions":
             perm = desired_permissions(spec, entry)
             txn = nile.client.trx.account_permission_update(address, perm).build()
@@ -498,6 +551,11 @@ def cmd_selftest() -> int:
     f2 = next(s for s in ACCOUNTS if s.name == "F2")
     if not (f1.usdt < Decimal("1.5") <= f1.allowance and f2.allowance < Decimal("1.5") <= f2.usdt):
         errors.append("F1/F2 do not isolate balance and allowance")
+    p0 = next(s for s in ACCOUNTS if s.name == "P0")
+    if not (p0.drain_bandwidth and p0.usdt >= Decimal("1.5") and p0.allowance is None and p0.owner is None):
+        errors.append("P0 must hold 1.5 USDT, no allowance, unmodified permissions, and be drained")
+    if not (TRX_TX_BYTES < TRC20_TX_BYTES and 2 * TRX_TX_BYTES - 267 < TRC20_TX_BYTES):
+        errors.append("draining thresholds can leave enough Bandwidth for a TRC-20 transfer")
     for e in errors:
         print("FAIL", e)
     print("selftest:", "ok" if not errors else f"{len(errors)} problem(s)")

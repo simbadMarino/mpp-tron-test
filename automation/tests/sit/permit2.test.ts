@@ -15,13 +15,15 @@ describe('Permit2 request flow', () => {
   // Automates: TC-SIT-007
   test('TC-SIT-007 request flow completes (Nile permit2 approved)', async ctx => {
     requires(ctx, { PAYER_PRIVATE_KEY: nile.payer, RELAYER_PRIVATE_KEY: nile.relayer, RECIPIENT_ADDRESS: nile.recipient })
-    await permit2Flow(ctx, { network: 'nile', payer: nile.payer!, relayer: nile.relayer!, recipient: nile.recipient!, currency: NILE_USDT, amount: AMOUNT }, track)
+    await permit2Flow(ctx, { network: 'nile', payer: nile.payer!, relayer: nile.relayer!, recipient: nile.recipient!, currency: NILE_USDT, amount: AMOUNT,
+      checks: { domainSeparator: true, alteredData: true } }, track)
   })
 
   // Automates: TC-SIT-008
   test('TC-SIT-008 request flow completes (Mainnet permit2 approved)', async ctx => {
     requires(ctx, { 'ALLOW_MAINNET_SPEND=1': mainnet, MAINNET_PAYER_PRIVATE_KEY: mainnet?.payer,
       MAINNET_RELAYER_PRIVATE_KEY: mainnet?.relayer, MAINNET_RECIPIENT_ADDRESS: mainnet?.recipient })
-    await permit2Flow(ctx, { network: 'mainnet', payer: mainnet!.payer!, relayer: mainnet!.relayer!, recipient: mainnet!.recipient!, currency: MAINNET_USDT, amount: '10000' }, track)
+    await permit2Flow(ctx, { network: 'mainnet', payer: mainnet!.payer!, relayer: mainnet!.relayer!, recipient: mainnet!.recipient!, currency: MAINNET_USDT, amount: '10000',
+      checks: { domainSeparator: true } }, track)
   })
 })

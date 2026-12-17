@@ -1,7 +1,7 @@
 # Client and server transfer simulation reject TRON USDT, whose `transfer` returns false
 
 **Requirements not met:** SYS-505 (definition of a successful transfer), SYS-511 (server simulation), SYS-310, SYS-501
-**Test cases:** TC-SIT-014, TC-SIT-023 variants C, E and G, TC-ST-004 variant C; blocks TC-SIT-010 and TC-SIT-016 variant A
+**Test cases:** TC-SIT-014, TC-SIT-023 variants C, E and G, TC-ST-004 variant C; blocks TC-SIT-010, TC-SIT-016 variant A and TC-SIT-025
 **Severity:** Critical: no transaction credential can be created for USDT on TRON, so the transaction charge flow cannot be used with it.
 
 ## Summary
@@ -59,6 +59,9 @@ a receipt. The same holds for a valid transaction credential that another client
 - The same exception also stops:
   - **TC-SIT-010:** the splits check (SYS-212) is never reached.
   - **TC-SIT-016 A:** the unactivated-payer check (SYS-402) is never reached.
+  - **TC-SIT-025 (run 17 Dec 2026):** the server rejects every variant credential at this simulation, so
+    no broadcast reaches the node and the broadcast-rejection handling (SYS-504, D8) is never tested.
+    The corrected credential of step 5 is stopped the same way.
 
 ## Evidence
 A read-only simulation of the same call on Nile, from the payer to the recipient for 1500000:

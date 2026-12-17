@@ -3,7 +3,7 @@
 // aziz1975/tron-mpp-sdk-app-test (test/helpers.ts).
 import { TronWeb, utils, type Types } from 'tronweb'
 import { bytesToHex, decodeFunctionData, encodeFunctionData, hexToBytes, keccak256, parseAbi, toBytes, type Address, type Hex } from 'viem'
-import { createTronWebTransport, normalizeAddress, toBase58Address, type TronTransport } from './sdk.js'
+import { createTronWebTransport, normalizeAddress, toBase58Address, TransactionNotSubmittedError, type TronTransport } from './sdk.js'
 import { networks } from './networks.js'
 
 // Public deterministic test keys. Never fund these addresses.
@@ -68,13 +68,23 @@ function offlineInspector() {
 export type SimFlags = {
   pending: boolean; failed: boolean; wrongAmount: boolean; wrongRecipient: boolean; wrongPayer: boolean
   wrongToken: boolean; missingLog: boolean; rpcFailure: boolean; currentBlock: number
+  /** Refuse this many of the next broadcasts as the node would (definitive, nothing submitted); counted as broadcasts (TC-ST-025 C, D). */
+  refuseBroadcasts: number
+  /** Milliseconds after the broadcast before the full-node endpoint reports the transaction in a block (TC-ST-001 B). */
+  includeAfterMs: number
+  /** Milliseconds after the broadcast before the solidity endpoint reports it; Infinity = never (TC-ST-001 B, C). */
+  solidifyAfterMs: number
 }
 
 export function simulatedTransport() {
   const flags: SimFlags = { pending: false, failed: false, wrongAmount: false, wrongRecipient: false, wrongPayer: false,
-    wrongToken: false, missingLog: false, rpcFailure: false, currentBlock: 100 }
+    wrongToken: false, missingLog: false, rpcFailure: false, currentBlock: 100, includeAfterMs: 0, solidifyAfterMs: 0, refuseBroadcasts: 0 }
   const counters = { signatures: 0, broadcasts: 0, queries: 0, simulations: 0 }
   const txs = new Map<Hex, { from: Address; to: Address; data: Hex }>()
+  const broadcastAt = new Map<Hex, number>()
+  /** When each endpoint first reported a transaction in a block (full node) or solidified, ms since epoch. */
+  const timeline: { broadcast?: number; included?: number; solidified?: number; solidityQueries: number; fullNodeQueries: number } =
+    { solidityQueries: 0, fullNodeQueries: 0 }
   const inspect = offlineInspector()
   const transport: TronTransport = {
     chainId, payer: toBase58Address(payer), inspectTransaction: inspect,
@@ -84,14 +94,19 @@ export function simulatedTransport() {
     broadcast: async envelope => {
       const tx = await inspect(envelope)
       counters.broadcasts++
+      if (flags.refuseBroadcasts > 0) { flags.refuseBroadcasts--; throw new TransactionNotSubmittedError() }
       txs.set(tx.hash, tx)
+      broadcastAt.set(tx.hash, timeline.broadcast = Date.now())
       return tx.hash
     },
-    info: async hash => {
+    info: async (hash, solidified) => {
       counters.queries++
+      if (solidified) timeline.solidityQueries++; else timeline.fullNodeQueries++
       if (flags.rpcFailure) throw new Error('simulated RPC outage')
       const tx = txs.get(hash)
       if (!tx || flags.pending) return {}
+      if (Date.now() - broadcastAt.get(hash)! < (solidified ? flags.solidifyAfterMs : flags.includeAfterMs)) return {}
+      if (solidified) timeline.solidified ??= Date.now(); else timeline.included ??= Date.now()
       const relayed = permit2Logs(tx.data)
       if (relayed) return { id: hash.slice(2), blockNumber: 100, blockTimeStamp: Date.now(), receipt: { result: flags.failed ? 'REVERT' : 'SUCCESS' }, log: relayed }
       const { args } = decodeFunctionData({ abi: transferAbi, data: tx.data })
@@ -104,7 +119,7 @@ export function simulatedTransport() {
     },
     blockNumber: async () => flags.currentBlock,
   } as TronTransport
-  return { flags, counters, transport }
+  return { flags, counters, transport, timeline }
 }
 
 /** What the simulated token's transfer returns to a constant call (triggerconstantcontract). */

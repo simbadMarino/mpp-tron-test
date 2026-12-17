@@ -15,6 +15,8 @@ export type ClientOptions = {
   maxAtomicAmount: string
   credentialTypes?: CredentialType[]
   permit2?: { address?: string; spender: string }
+  /** SDK client hook: true only once the earlier credential is known not to settle (TC-ST-025 B). */
+  confirmUnpaid?: (previousCredential: string, challenge: any) => Promise<boolean>
 }
 
 export function createClientMethod(options: ClientOptions) {
@@ -24,6 +26,7 @@ export function createClientMethod(options: ClientOptions) {
     chainIds: [options.chainId], currencies: [options.currency], recipients: options.recipients,
     maxAtomicAmount: options.maxAtomicAmount, credentialTypes: options.credentialTypes ?? ['transaction'],
     ...(options.permit2 ? { permit2: options.permit2 } : {}),
+    ...(options.confirmUnpaid ? { confirmUnpaid: options.confirmUnpaid } : {}),
   })
 }
 

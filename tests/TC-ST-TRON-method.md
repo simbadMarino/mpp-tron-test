@@ -1,15 +1,19 @@
 ## TC-ST-001 Transaction credential settles against a simulated node
-Covers: SYS-310, SYS-501
+Covers: SYS-310, SYS-501, SYS-506
 Level: system (ST)
 Priority: P1
 Status: draft
 Env: simulated TRON node (no network, no funds), local compliance server
 
 **Preconditions**
-- Simulated TRON node: accepts broadcasts, returns a successful transaction info with one TRC-20 Transfer event from the payer to the recipient for the exact amount, and counts broadcasts
+- Simulated TRON node: accepts broadcasts, returns a successful transaction info with one TRC-20 Transfer event from the payer to the recipient for the exact amount, and counts broadcasts. It answers transaction info on the full-node endpoint (included in a block) and on the solidity endpoint (solidified) separately, and logs when each first reports the transaction
 - Server configured for Nile (chainId = 3448148188), test token as currency, recipient, amount 1000000, credentialTypes ["transaction"]
 - Client configured for the same chainId, currency and recipient, maxAtomicAmount 1000000, credentialTypes ["transaction"]
 - Paid resource path configured on the server (/resource); the protected handler counts its calls
+- Variants:
+  - Variant A (default policy): both endpoints report the transaction as soon as it is broadcast
+  - Variant B (default policy, delayed inclusion): the full-node endpoint reports the transaction only 5 seconds after the broadcast (no transaction info before that); the solidity endpoint never reports it
+  - Variant C (solidified policy): server configured to require a solidified block; the full-node endpoint reports the transaction at once, the solidity endpoint only 5 seconds after the broadcast
 
 **Steps**
 1. Client requests the resource without credentials and receives the 402 challenge
@@ -17,15 +21,19 @@ Env: simulated TRON node (no network, no funds), local compliance server
 3. Check the simulated node broadcast count
 4. Client retries the request with the credential in the Authorization header
 5. Check the simulated node broadcast count and the handler call count
+6. B and C: compare the time of the 200 with the node log
 
 **Expected result**
 - Step 3: broadcast count is 0 (the client signs but does not broadcast)
 - Step 4: server responds with 200 and a Payment-Receipt header
 - Step 5: broadcast count is 1 (the server broadcasts the signed transaction exactly once); the handler ran exactly once
 - Receipt has status "success", method "tron" and chainId 3448148188
+- Step 6 (B): the 200 comes after the full-node endpoint first reported the transaction, not before; the server neither fails nor times out during the 5-second wait; the missing solidity answer does not hold the receipt back (the default is the first block with a successful result)
+- Step 6 (C): the 200 comes after the solidity endpoint first reported the transaction, not at the full-node answer
 
 **Notes**
 - Offline counterpart of TC-SIT-014; on-chain balance changes are checked there, not here.
+- SYS-506: B checks the default (first successful block) and the SHOULD that the server assumes no fixed confirmation latency; C checks the configurable solidified option (D9). The SDK under test (7de840ab) reads the full-node endpoint by default and the solidity endpoint when solidified is set (src/tronweb/Transport.ts line 207), with a 60-second default timeout, so a 5-second delay stays inside it.
 - Automated: automation/tests/st/charge-transaction.test.ts
 
 
@@ -860,3 +868,46 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 - I's array length is checked against the challenge's splits, so it is a transfer mismatch (verification-failed), not a wire-schema error.
 - TC-SIT-007, 008 and 013 settle valid permit2 credentials on Nile and mainnet.
 - Automated: automation/tests/st/permit2-checks.test.ts (permits re-signed by automation/src/permit2-sign.ts)
+
+
+## TC-ST-025 Client never pays twice for the same operation
+Covers: SYS-512, SYS-127, SYS-304
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key; client through the mppx fetch wrapper
+
+**Preconditions**
+- Same setup as TC-ST-001; server credentialTypes ["transaction", "hash"]; client credentialTypes ["transaction"], or ["hash"] where the variant says so; maxAtomicAmount 1000000
+- The client counts signatures; the simulated node counts broadcasts from the server and from the client separately; the protected handler counts its calls
+- The network between client and server can drop a paid request before the server reads it or after the server has answered (no response reaches the client), and can replace the challenge in a 402 with one built by hand and signed with the server secret (done in the fetch function given to the mppx client)
+- Variants:
+  - Variant A (outcome unknown, transaction): route with externalId "order-tc-st-025-a"; the server processes the credential (the simulated node receives the broadcast) and the connection is dropped before the response; the application then requests the same resource again
+  - Variant B (outcome known unpaid, control for A): as A, but the connection is dropped before the server processes the credential (nothing broadcast), and the client's unpaid check (confirmUnpaid in the SDK under test) reports, after asking the simulated node, that the first transaction was never broadcast
+  - Variant C (fresh challenge after a rejection, same terms): route without externalId; the simulated node refuses the first broadcast, so the server answers 402 verification-failed with a fresh challenge
+  - Variant D (fresh challenge after a rejection, changed terms): as C, but the fresh challenge in the rejection is replaced by one with amount 1000001 (above maxAtomicAmount)
+  - Variant E (retry after other authentication fails): route behind the API-key check of TC-ST-010 and with externalId "order-tc-st-025-e"; the first paid request uses the malformed key and gets 401; the application refreshes the key to VALID and retries before the challenge expires
+  - Variant F (hash, outcome unknown): client credentialTypes ["hash"]; route with externalId "order-tc-st-025-f"; the client's transfer is confirmed on the simulated node, the connection is dropped after the server reads the hash credential and before it processes it; the application then requests the same resource again
+
+**Steps** (run once per variant)
+1. Application requests the resource through the client; the client answers the 402 with a credential
+2. The variant's event happens (dropped connection, rejection with a fresh challenge, or 401)
+3. A, B, E, F: the application requests the same resource again (E: with the VALID key)
+4. Check the signature count, the broadcast counts, the handler call count, and the credentials the server received
+
+**Expected result**
+- A: the client signs no second credential: step 3 fails with an outcome-unknown error, or resends the original credential; signature count 1, server broadcast count 1, client broadcast count 0
+- B: the client signs a new credential for the fresh challenge; step 3 returns 200 with a Payment-Receipt; signature count 2, server broadcast count 1
+- C: the client builds a new credential that echoes the fresh challenge (new challenge id, new signed transaction), not the first credential; the request returns 200; signature count 2, server broadcast count 2 (the first one refused)
+- D: the client refuses the fresh challenge (SYS-304): no second credential, signature count 1, the request ends with the 402
+- E: the retry carries the original credential: same challenge id and same signed transaction as the request that got 401; it returns 200 with a Payment-Receipt for the original challenge id; signature count 1, server broadcast count 1, handler ran once
+- F: client broadcast count 1 (no second transfer); if the client sends a hash credential in step 3, it carries the txID of the first transfer and the server answers 200 for the fresh challenge; otherwise step 3 fails with an outcome-unknown error
+
+**Notes**
+- One test case for all of SYS-512: every variant checks that a retry never starts a second payment, and the controls (B, C) show that the client still pays when it should.
+- A and E use an externalId because the SDK under test (7de840ab) links retries of one operation by externalId or an application order ID (client paymentStore); without one, every new challenge is a new operation. C runs without one so that the fresh challenge is a new operation.
+- E checks the client side of SYS-127 (resubmit the same Payment credential under its original unexpired challenge after a 401). TC-ST-010 checks the server side.
+- F checks the MAY of SYS-512 (reuse a confirmed, unconsumed txID with matching terms) together with its MUST (no second transfer while the outcome is unknown).
+- From the SDK code (src/client/Charge.ts lines 71–74), E is expected to fail: the SDK client keeps the first credential for its challenge only and, for a new challenge of the same order, raises an outcome-unknown error instead of resending it.
+- D10 (response status and retry of a pending attempt) is still open; none of these variants depends on the status the server returns for a pending attempt.
+- Automated: automation/tests/st/no-double-pay.test.ts

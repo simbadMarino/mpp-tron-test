@@ -49,7 +49,8 @@ export type ServerOptions = {
   secretKey?: string
   /** Store to use instead of a new in-memory one; passing the same store to a second server models a restart with a persistent store. */
   store?: ReturnType<typeof Store.memory>
-  confirmation?: { timeoutMs?: number; pollIntervalMs?: number; minConfirmations?: number }
+  /** solidified: require a solidified block before the receipt (SYS-506 configurable option). */
+  confirmation?: { timeoutMs?: number; pollIntervalMs?: number; minConfirmations?: number; solidified?: boolean }
 }
 
 /** Calls through which the server could put a transaction on chain. */
@@ -111,6 +112,7 @@ export function createPayment(options: ServerOptions, writes = countWrites) {
     timeoutMs: options.confirmation?.timeoutMs ?? 90_000,
     pollIntervalMs: options.confirmation?.pollIntervalMs ?? 1_000,
     minConfirmations: options.confirmation?.minConfirmations ?? 1,
+    ...(options.confirmation?.solidified ? { solidified: true } : {}),
   })
   const hashPayer = options.hashPayer
   const authorizeHash = options.authorizeHash ?? (hashPayer ? () => hashPayer : undefined)

@@ -1,7 +1,7 @@
 // Permit2 request flow shared by TC-SIT-007, 008 (permit2.test.ts) and TC-SIT-013 (splits.test.ts). The payer
 // needs a Permit2 allowance for the token; the relayer is the Permit2 spender and pays the fees.
 import { expect, type TestContext } from 'vitest'
-import { decodeFunctionData, encodeAbiParameters, encodePacked, keccak256, parseAbi, recoverTypedDataAddress, toBytes, type Hex } from 'viem'
+import { decodeFunctionData, domainSeparator, encodeAbiParameters, encodeFunctionData, encodePacked, keccak256, parseAbi, recoverTypedDataAddress, toBytes, type Hex } from 'viem'
 import { startServer, networkTransport, type TestServer } from './server.js'
 import { createClientMethod, decodeCredential, getChallenge, sendCredential, sourceDid } from './client.js'
 import { PERMIT2, networks, type NetworkName } from './networks.js'
@@ -14,7 +14,16 @@ export type Flow = {
   splits?: Array<{ recipient: string; amount: string }>
   /** externalId of the route; the challenge request carries it and the witness must repeat it (SYS-321). */
   externalId?: string
+  /**
+   * SYS-514 checks: domainSeparator compares the SDK's Permit2 domain with DOMAIN_SEPARATOR() of the contract;
+   * alteredData runs permitWitnessTransferFrom as a constant call with the permitted amount raised by one.
+   */
+  checks?: { domainSeparator?: boolean; alteredData?: boolean }
 }
+
+/** Selectors of the two permitWitnessTransferFrom overloads (SYS-508). */
+export const PERMIT2_SELECTOR = { single: '137c29fe', batch: 'fe8ec1a7' } as const
+const DOMAIN_SEPARATOR_SELECTOR = '0x3644e515'
 
 /** Witness type string SYS-321 requires, exactly (no space after any comma). */
 export const WITNESS_TYPE_STRING = 'PaymentWitness witness)PaymentWitness(bytes32 challengeHash,string externalId)TokenPermissions(address token,uint256 amount)'
@@ -106,11 +115,18 @@ export async function permit2Flow(ctx: TestContext, f: Flow, track: (server: Tes
   const server = track(await startServer({ network: f.network, currency: f.currency, recipient: f.recipient, amount: f.amount,
     credentialTypes: ['permit2'], permit2: { spender: f.relayer.address }, relayerPrivateKey: f.relayer.privateKey,
     ...(methodDetails || f.externalId ? { route: { ...(methodDetails ? { methodDetails } : {}), ...(f.externalId ? { externalId: f.externalId } : {}) } } : {}) }))
-  const method = createClientMethod({ transport: networkTransport(f.network, f.payer.privateKey), chainId, currency: f.currency,
+  // Keep the typed data the SDK signs, to compare its domain with the contract (SYS-514).
+  const signed: any[] = []
+  const clientTransport = networkTransport(f.network, f.payer.privateKey)
+  const signTypedData = clientTransport.signTypedData!
+  const method = createClientMethod({ transport: { ...clientTransport, signTypedData: (async (data: any) => { signed.push(data); return signTypedData(data) }) as typeof signTypedData },
+    chainId, currency: f.currency,
     recipients: [f.recipient, ...(f.splits ?? []).map(s => s.recipient)], maxAtomicAmount: f.amount,
     credentialTypes: ['permit2'], permit2: { spender: f.relayer.address } })
   const before = await snapshot()
   const spenderBefore = await accountState(f.relayer.address, chain)
+  const spenderTxsBefore = f.splits ? await chain.outgoingTransactionIds(f.relayer.address) : []
+  const permit2 = PERMIT2[f.network as 'nile' | 'mainnet']
 
   // Steps 1-2: challenge.
   const { response: first, wire, challenge } = await getChallenge(server.resourceUrl, method)
@@ -139,6 +155,29 @@ export async function permit2Flow(ctx: TestContext, f: Flow, track: (server: Tes
   expect.soft(witness.challengeHash, 'witness.challengeHash = keccak256(packed(challenge id, realm)), 0x-prefixed 32-byte hex')
     .toBe(expectedChallengeHash(wire!.params.id!, wire!.params.realm!))
   expect.soft(witness.externalId, 'witness.externalId = request externalId, or "" when there is none').toBe(request.externalId ?? '')
+
+  if (f.checks?.domainSeparator) {
+    // SYS-514: domain separator of the SDK's typed data = DOMAIN_SEPARATOR() of the deployed contract.
+    const domain = signed[0]?.domain
+    expect.soft(domain, 'SDK signed Permit2 typed data').toBeDefined()
+    const onChain = await chain.constantCall(permit2, DOMAIN_SEPARATOR_SELECTOR, f.relayer.address)
+    expect.soft(onChain.reverted, 'DOMAIN_SEPARATOR() readable').toBe(false)
+    if (domain) expect.soft(`0x${onChain.output}`.toLowerCase(), 'SDK domain separator = DOMAIN_SEPARATOR() of Permit2')
+      .toBe(domainSeparator({ domain: { ...domain, verifyingContract: evmHex(String(domain.verifyingContract)) } }).toLowerCase())
+  }
+  if (f.checks?.alteredData && !f.splits) {
+    // SYS-514: a signature over altered data is rejected by the contract (constant call from the spender, nothing sent).
+    const p = credential.payload
+    const call = (amount: bigint) => encodeFunctionData({ abi: permit2Abi, functionName: 'permitWitnessTransferFrom', args: [
+      { permitted: { token: evmHex(p.permit.permitted[0].token), amount }, nonce: BigInt(p.permit.nonce), deadline: BigInt(p.permit.deadline) },
+      { to: evmHex(p.transferDetails[0].to), requestedAmount: BigInt(p.transferDetails[0].requestedAmount) },
+      evmHex(f.payer.address), witnessHash(p.witness), WITNESS_TYPE_STRING, p.signature as Hex] })
+    const amount = BigInt(p.permit.permitted[0].amount)
+    const unaltered = await chain.constantCall(permit2, call(amount), f.relayer.address)
+    expect.soft(unaltered.reverted, 'control: the unaltered permit does not revert as a constant call').toBe(false)
+    const altered = await chain.constantCall(permit2, call(amount + 1n), f.relayer.address)
+    expect.soft(altered.reverted, 'permit with permitted amount + 1 is rejected by Permit2 (signature does not match)').toBe(true)
+  }
   const response = await sendCredential(server.resourceUrl, authorization)
 
   // Steps 5-7: settled on chain, 200 + receipt.
@@ -151,6 +190,9 @@ export async function permit2Flow(ctx: TestContext, f: Flow, track: (server: Tes
   let call: ReturnType<typeof decodeFunctionData<typeof permit2Abi>> | undefined
   try { call = decodeFunctionData({ abi: permit2Abi, data: `0x${String(tx.value.data ?? '').replace(/^0x/, '')}` }) } catch { call = undefined }
   expect.soft(call?.functionName, 'settling call is permitWitnessTransferFrom').toBe('permitWitnessTransferFrom')
+  expect.soft(String(tx.value.data ?? '').replace(/^0x/, '').slice(0, 8).toLowerCase(), `settling call uses the ${f.splits ? 'batch' : 'single'} overload (SYS-508)`)
+    .toBe(f.splits ? PERMIT2_SELECTOR.batch : PERMIT2_SELECTOR.single)
+  expect.soft(tx.value.contract_address ? base58(String(tx.value.contract_address)) : undefined, 'settling call goes to the Permit2 contract').toBe(permit2)
   if (call) {
     const [, , owner, witnessArg, typeString] = call.args
     expect.soft(base58(owner), 'call owner = payer').toBe(f.payer.address)
@@ -175,4 +217,15 @@ export async function permit2Flow(ctx: TestContext, f: Flow, track: (server: Tes
   // Energy and Bandwidth of the permitWitnessTransferFrom transaction are charged to the spender.
   expectPaidFees('spender', info, spenderBefore, await accountState(f.relayer.address, chain))
   expect.soft(server.handlerCalls(), 'resource handler calls').toBe(1)
+  if (f.splits) {
+    // SYS-508: the batch settles in one transaction; the spender sends nothing else for this payment.
+    // TronGrid indexes account transactions with a short delay, so wait until the settling one shows.
+    let sent: string[] = []
+    for (let i = 0; i < 10; i++) {
+      sent = (await chain.outgoingTransactionIds(f.relayer.address)).filter(id => !spenderTxsBefore.includes(id))
+      if (sent.includes(txId)) break
+      await new Promise(r => setTimeout(r, 2_000))
+    }
+    expect.soft(sent, 'spender sent only the settling transaction').toEqual([txId])
+  }
 }

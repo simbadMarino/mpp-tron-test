@@ -146,7 +146,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 
 ## TC-SIT-007 Request flow completes (Nile permit2 approved)
-Covers: SYS-014, SYS-126, SYS-204, SYS-320, SYS-321, SYS-503, SYS-505, SYS-601
+Covers: SYS-014, SYS-126, SYS-204, SYS-320, SYS-321, SYS-503, SYS-505, SYS-508, SYS-514, SYS-601
 Level: system integration / end-to-end (SIT)
 Priority: P1
 Status: draft
@@ -165,10 +165,12 @@ Env: Nile testnet + TRC-20 test token (SIT)
 1. Client requests for resource
 2. Server responds with 402 (intent "charge" and credentialTypes: "permit2", token and amount are the pre-configured ones)
 3. Client signs TIP-712 Permit2 authorization
-4. Client sends proof of payment to server (credential with the signed TIP-712 Permit2 authorization)
-5. Server executes permitWitnessTransferFrom on-chain txn
-6. Server confirms on-chain txn result is SUCCESS
-7. Server responds client with 200 OK + Payment-Receipt
+4. Harness reads DOMAIN_SEPARATOR() from the Permit2 contract and computes the domain separator from the SDK's Permit2 typed data for this challenge
+5. Harness copies the signed permit, raises permit.permitted[0].amount by 1, and runs permitWitnessTransferFrom with it as a constant (read-only) call from the spender
+6. Client sends proof of payment to server (credential with the signed TIP-712 Permit2 authorization)
+7. Server executes permitWitnessTransferFrom on-chain txn
+8. Server confirms on-chain txn result is SUCCESS
+9. Server responds client with 200 OK + Payment-Receipt
 
 **Expected result**
 - Decoded request: amount = "1500000", currency = TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf; chainId, permit2Address (= Nile canonical CA) and spender are under methodDetails; no TRON fields at the top level
@@ -182,13 +184,16 @@ Env: Nile testnet + TRC-20 test token (SIT)
 - chainId = 3448148188 in methodDetails.chainId, in the credential source (did:pkh:tron:3448148188:T...), in the TIP-712 domain and in the receipt
 - Decoded receipt: method = "tron", challengeId = the challenge id, reference = the settling txID, status = "success", numeric chainId
 - Resource handler call counter is exactly 1
+- Domain separator: the value computed from the domain of the SDK's Permit2 typed data (name "Permit2", chainId, verifyingContract as 20-byte address, hashed per TIP-712) equals DOMAIN_SEPARATOR() read from the Permit2 contract (step 4)
+- The constant call over altered data reverts (signature does not match the permit); nothing is sent on-chain (step 5)
+- The settling transaction calls the single overload of permitWitnessTransferFrom (selector 0x137c29fe) on the Permit2 contract, and the payer's signature is accepted (result SUCCESS)
 
 **Notes**
-- None
+- SYS-514 on Nile: steps 4 and 5 and the settled transfer cover the domain separator, the altered-data rejection and the single overload; the batch overload is TC-SIT-013.
 
 
 ## TC-SIT-008 Request flow completes (Mainnet permit2 approved)
-Covers: SYS-014, SYS-126, SYS-204, SYS-320, SYS-321, SYS-503, SYS-505, SYS-601
+Covers: SYS-014, SYS-126, SYS-204, SYS-320, SYS-321, SYS-503, SYS-505, SYS-508, SYS-514, SYS-601
 Level: system integration / end-to-end (SIT)
 Priority: P1
 Status: draft
@@ -207,10 +212,11 @@ Env: Mainnet + real USDT (SIT, spends real funds)
 1. Client requests for resource
 2. Server responds with 402 (intent "charge" and credentialTypes: "permit2", token and amount are the pre-configured ones)
 3. Client signs TIP-712 Permit2 authorization
-4. Client sends proof of payment to server (credential with the signed TIP-712 Permit2 authorization)
-5. Server executes permitWitnessTransferFrom on-chain txn
-6. Server confirms on-chain txn result is SUCCESS
-7. Server responds client with 200 OK + Payment-Receipt
+4. Harness reads DOMAIN_SEPARATOR() from the Permit2 contract and computes the domain separator from the SDK's Permit2 typed data for this challenge
+5. Client sends proof of payment to server (credential with the signed TIP-712 Permit2 authorization)
+6. Server executes permitWitnessTransferFrom on-chain txn
+7. Server confirms on-chain txn result is SUCCESS
+8. Server responds client with 200 OK + Payment-Receipt
 
 **Expected result**
 - Decoded request: amount = "10000", currency = TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t; chainId, permit2Address (= Mainnet canonical CA) and spender are under methodDetails; no TRON fields at the top level
@@ -224,9 +230,12 @@ Env: Mainnet + real USDT (SIT, spends real funds)
 - chainId = 728126428 in methodDetails.chainId, in the credential source (did:pkh:tron:728126428:T...), in the TIP-712 domain and in the receipt
 - Decoded receipt: method = "tron", challengeId = the challenge id, reference = the settling txID, status = "success", numeric chainId
 - Resource handler call counter is exactly 1
+- Domain separator: the value computed from the domain of the SDK's Permit2 typed data (name "Permit2", chainId, verifyingContract as 20-byte address, hashed per TIP-712) equals DOMAIN_SEPARATOR() read from the Permit2 contract (step 4)
+- The settling transaction calls the single overload of permitWitnessTransferFrom (selector 0x137c29fe) on the Permit2 contract, and the payer's signature is accepted (result SUCCESS)
 
 **Notes**
 - Spends real USDT and the spender's TRX (a Permit2 transfer needs roughly 100k Energy unless staked).
+- SYS-514 on mainnet: domain separator and single overload only. The batch overload and the altered-data rejection are checked on Nile (TC-SIT-013, TC-SIT-007); mainnet runs the same Permit2 bytecode, so they are not repeated with real funds.
 
 
 ## TC-SIT-009 Only TRC-20 tokens as supported currency
@@ -355,7 +364,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 
 ## TC-SIT-013 Splits challenge settles with permit2 credential
-Covers: SYS-212, SYS-213, SYS-320, SYS-321, SYS-503, SYS-505, SYS-601
+Covers: SYS-212, SYS-213, SYS-320, SYS-321, SYS-503, SYS-505, SYS-508, SYS-514, SYS-601
 Level: system integration / end-to-end (SIT)
 Priority: P1
 Status: draft
@@ -382,7 +391,8 @@ Env: Nile testnet + TRC-20 test token (SIT)
 - Decoded credential payload (type "permit2") has permit, transferDetails, witness and signature; permit.nonce and permit.deadline (Unix seconds) are decimal integer strings; permit.permitted and transferDetails have exactly two entries each, primary first: permitted entries have token = currency and an amount (decimal string) at least the requested amount; transferDetails[0] = primary recipient / "1000000", transferDetails[1] = account B / "500000"; signature is 0x-prefixed hex of 65 bytes
 - Credential witness: challengeHash = keccak256(packed(challenge id, challenge realm)) as 0x-prefixed 32-byte hex; externalId = "order-tc-sit-013", exactly the request's externalId
 - The settling permitWitnessTransferFrom call passes witnessTypeString exactly `PaymentWitness witness)PaymentWitness(bytes32 challengeHash,string externalId)TokenPermissions(address token,uint256 amount)` (no space after any comma), witness = the TIP-712 hash of the credential witness, and owner = payer
-- A single on-chain transaction with result SUCCESS carries both transfers
+- A single on-chain transaction with result SUCCESS carries both transfers; it calls the batch overload of permitWitnessTransferFrom (selector 0xfe8ec1a7) on the Permit2 contract, so the payer's batch signature is accepted
+- The server sends no other transaction for this payment (no second transfer, no single-overload call)
 - Transfer events in order, both emitted by the currency contract from the payer: first to the primary recipient (1.0 USDT), then to account B (0.5 USDT); no other Transfer event
 - Payer -1.5 USDT, primary recipient +1.0 USDT, account B +0.5 USDT
 - No TRX, Energy or Bandwidth is deducted from the payer account
@@ -390,11 +400,12 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 **Notes**
 - Control case: shows that rejections in TC-SIT-010..012 are specific to the credential type, not to the splits configuration.
+- SYS-508: a batch settles all transfers in one transaction or none; here both transfers are in the one settling transaction. SYS-514: batch overload accepted on Nile.
 
 
 
 ## TC-SIT-014 Transaction credential settles without resource sponsorship
-Covers: SYS-310, SYS-311, SYS-501, SYS-503, SYS-505
+Covers: SYS-310, SYS-311, SYS-501, SYS-503, SYS-505, SYS-506
 Level: system integration / end-to-end (SIT)
 Priority: P1
 Status: draft
@@ -423,6 +434,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 - ref_block_num/ref_block_hash match a Nile block; expiration is later than the signing time and not later than the challenge expires; fee_limit > 0
 - Client made no broadcast call before step 4
 - Receipt reference = the txID of the transaction in the credential (broadcast unchanged); the result is SUCCESS, not OUT_OF_ENERGY
+- When the 200 arrives, Nile already reports the transaction in a block (gettransactioninfobyid returns a blockNumber and receipt result SUCCESS); the receipt is not returned before inclusion
 - The transaction carries exactly one Transfer event: emitted by the currency contract, from payer, to recipient, value 1500000
 - Payer USDT -1.5, recipient USDT +1.5
 - The payer's own Energy/Bandwidth or TRX pays the transaction fees, as shown in the transaction info (energy_usage, net_usage, fee)
@@ -430,6 +442,7 @@ Env: Nile testnet + TRC-20 test token (SIT)
 
 **Notes**
 - Without sponsorship the payer pays its own fees; the server never tops it up (SYS-311).
+- SYS-506 on Nile uses the default policy (first block with a successful result); the delayed-inclusion and solidified variants are in TC-ST-001.
 
 
 ## TC-SIT-015 Transaction credential settles with resource sponsorship
@@ -803,3 +816,58 @@ Env: Nile testnet + TRC-20 test token (SIT)
 - Setup cost: each AccountPermissionUpdate costs about 100 test TRX on Nile (W and V are new; Z and M come from TC-SIT-023). B spends 1.5 test USDT plus the spender's TRX/Energy.
 - The accounts are created and topped up by automation/scripts/nile_setup.py; run `apply` before each run (B uses up W's allowance).
 - Automated: automation/tests/sit/permit2-permissions.test.ts
+
+## TC-SIT-025 Server rejects a broadcast the node refuses and consumes nothing
+Covers: SYS-504, SYS-705, SYS-710
+Level: system integration / end-to-end (SIT)
+Priority: P1
+Status: automated
+Env: Nile testnet + TRC-20 test token (SIT); fault proxy between the server and the Nile node
+
+**Preconditions**
+- Configure the SDK for Nile testnet network (chainId = 3448148188)
+- TRC20 token configured to USDT (Nile, TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf)
+- Content fee configured to 1.5 USDT
+- Server accepts credential types "transaction" and "hash"; resource sponsorship not configured; the hash payer callback names the payer of variant F
+- Server node endpoint is a local fault proxy that forwards every call to the Nile node unchanged, except the one fault of the variant: it can replace the answer to one read (wallet/getaccount and walletsolidity/getaccount, wallet/getblockbynum), or hold a broadcast for a set time before forwarding it. The proxy logs every wallet/broadcasttransaction call with the node's answer (result, code, message)
+- The test harness builds and signs the variant transactions and talks to the Nile node directly, not through the proxy
+- Test accounts on Nile, set up by automation/scripts/nile_setup.py (`apply` before each run):
+  - Account Z (rotated, from TC-SIT-023): owner key Kn only, original key Ko removed; holds USDT and TRX for one TRC-20 transfer
+  - Account P0 (no resources): activated, holds 1.5 USDT and 0 TRX, no staked or delegated Energy or Bandwidth, and its free daily Bandwidth is below the size of one TRC-20 transfer at run time
+  - Payer account (default SIT payer): activated, holds at least 3.0 USDT plus TRX for fees (variant F, and the step 5 follow-up of every variant)
+- App-side resource handler call counter at 0
+- Record USDT of each account used and of the recipient, and the resource handler call count
+- Variants (each fault is invisible to the SDK's own pre-broadcast checks, so that the refusal comes from the node):
+  - Variant A (bad signature): account Z, transaction signed by the removed key Ko; the proxy answers wallet/getaccount for Z with an owner permission holding Ko, so the server's permission check passes. Expected node answer: SIGERROR
+  - Variant B (reference block not on this chain): payer transaction whose ref_block_bytes and ref_block_hash come from a recent TRON mainnet block; the proxy answers wallet/getblockbynum for that height with a block whose blockID carries the foreign hash. Expected node answer: TAPOS_ERROR
+  - Variant C (expired transaction): payer transaction whose expiration is 15 seconds after signing (still valid when the server checks it); the proxy holds wallet/broadcasttransaction until 5 seconds after the transaction's expiration, then forwards it. Expected node answer: TRANSACTION_EXPIRATION_ERROR
+  - Variant D (insufficient bandwidth or balance): account P0, transaction signed by P0; no proxy fault (the SDK does not check the payer's TRX or Bandwidth). Expected node answer: BANDWITH_ERROR, or another bandwidth or balance code
+  - Variant E (contract validation error): payer transaction with fee_limit one sun above the chain's maximum fee limit (chain parameter getMaxFeeLimit, read at run time); no proxy fault. Expected node answer: CONTRACT_VALIDATE_ERROR
+  - Variant F (duplicate transaction, D8): payer transaction that the harness broadcasts itself and waits for SUCCESS before step 3; no proxy fault. Expected node answer: DUP_TRANSACTION_ERROR
+
+**Steps** (run once per variant)
+1. Client requests resource
+2. Server responds with 402 (intent "charge", credentialTypes includes "transaction"); keep the challenge
+3. Harness sends the variant transaction (a 1.5 USDT transfer to the recipient) as a transaction credential for the challenge
+4. Read the proxy log for the broadcast of step 3
+5. Before the challenge expires, harness sends a corrected credential for the same challenge, with every proxy fault turned off:
+   - A to E: a new transaction credential signed by the payer (1.5 USDT to the recipient)
+   - F: a hash credential with the txID of the transaction from step 3
+
+**Expected result**
+- Step 3: 402 with problem type verification-failed; a fresh Payment challenge in WWW-Authenticate; no Payment-Receipt; resource handler not run
+- Step 3: recipient USDT unchanged; the account that signed the variant transaction keeps its USDT (F: only the harness's own transfer before step 3 moved funds)
+- Step 4: the proxy log shows that the server broadcast the transaction and that Nile refused it with the variant's code. If the log shows no broadcast, the SDK rejected the credential before the node saw it: the run is invalid and the setup must be fixed
+- Step 5: 200 with a Payment-Receipt whose challengeId is the challenge from step 2 (the challenge was not consumed); resource handler call counter is exactly 1
+- Step 5 (F): receipt reference = the txID from step 3 (the transaction ID was not consumed); no further transfer is made, recipient USDT +1.5 in total for the variant
+- Step 5 (A to E): the new transfer is SUCCESS on Nile; payer USDT -1.5, recipient USDT +1.5
+
+**Notes**
+- D8 (resolved 17 Dec 2026): a duplicate-transaction answer is rejected like any other refused broadcast. F's step 5 is the client's way out, so it also checks that the transaction ID stays unconsumed.
+- The SDK under test (7de840ab) treats DUP_TRANSACTION_ERROR as an unknown outcome (src/tronweb/Transport.ts lines 152 and 201) and keeps the reservation, so F is expected to fail.
+- Faults that only the proxy can produce (A, B, C) change no on-chain state: the proxy only changes what the server reads or when the broadcast leaves. The refusal itself always comes from Nile.
+- C's hold is about 20 seconds after signing, inside TronWeb's 30-second HTTP timeout, so the server sees the node's answer and not a timeout.
+- SYS-701 and SYS-705 map a refused broadcast to verification-failed; SYS-710 requires the reservation to be released after a definitive failure before payment, which step 5 checks.
+- Setup cost: step 5 spends 1.5 test USDT per variant (9 USDT for a full run) plus the payer's TRX for fees; A to E spend nothing in step 3 because Nile refuses the broadcast. F's setup broadcast spends another 1.5 test USDT, which step 5 then accepts as the payment.
+- Blocked by SDK issue 04 with Nile USDT: the server's transfer simulation rejects USDT, whose transfer returns false, before any broadcast ("Token transfer simulation failed."), so no variant reaches the node and step 5 cannot settle either. The test reports this at step 4 with the SDK's detail. Seen on 17 Dec 2026 (B, C, E, F; A stopped at the permission check, since fixed in the proxy).
+- Automated: automation/tests/sit/broadcast-rejection.test.ts (proxy: automation/src/fault-proxy.ts; accounts Z and P0: automation/scripts/nile_setup.py)

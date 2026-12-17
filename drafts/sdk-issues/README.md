@@ -15,7 +15,7 @@ Each report covers one root cause. A test case appears in several reports when m
 | 01 | [Server configuration is checked on the first request, not at creation](01-config-not-validated-at-creation.md) | SYS-006, SYS-008, SYS-202 | TC-SIT-004 A/B, TC-SIT-009 |
 | 02 | [Receipt `reference` carries a `0x` prefix](02-receipt-reference-0x-prefix.md) | SYS-601 | TC-SIT-007, 013, 019, 021, 022 A, 024 B, TC-ST-002 |
 | 03 | [Client hash credential carries a `0x` prefix](03-hash-credential-0x-prefix.md) | SYS-312 | TC-SIT-019 |
-| 04 | [Client and server transfer simulation reject TRON USDT, whose `transfer` returns false](04-transfer-simulation-false-return.md) | SYS-505, SYS-511, SYS-310, SYS-501 | TC-SIT-014, 010, 016 A, 023 C/E/G; TC-ST-004 C |
+| 04 | [Client and server transfer simulation reject TRON USDT, whose `transfer` returns false](04-transfer-simulation-false-return.md) | SYS-505, SYS-511, SYS-310, SYS-501 | TC-SIT-014, 010, 016 A, 023 C/E/G, 025; TC-ST-004 C |
 | 05 | [Splits with a hash credential return `verification-failed`, not `invalid-payload`](05-splits-hash-wrong-problem-type.md) | SYS-212, SYS-701 | TC-SIT-012 |
 | 06 | [Resource sponsorship and account activation are not implemented](06-sponsorship-activation-missing.md) | SYS-006, SYS-215, SYS-510, SYS-515, SYS-516, SYS-517 | TC-SIT-015, 016 B, 017, 018 A/B |
 
