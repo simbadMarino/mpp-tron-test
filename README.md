@@ -1,5 +1,12 @@
 # MPP TRON Method
-## System Requirements Specification (SyRS) & System Test Specification
+## System Requirements Specification (SyRS) & System Test Specification (STS/SITS)
+
+SyRs, STS and SITS for the [tron-mpp-sdk](https://github.com/aziz1975/tron-mpp-sdk)
+
+
+⚠️ This repo is under active development; expect regular updates to both SyRS and STS/SITS. 
+
+For up-to-date status on test results and the overal SDK maturity check traceability.md, it records the current progress on coverage and a general traceability matrix.
 
 ### Repo Layout
 - `requirements/base-httpauth-payment.md`  BASE-001..060 from draft-httpauth-payment-01 (chain-agnostic core scheme, used as reference only)
