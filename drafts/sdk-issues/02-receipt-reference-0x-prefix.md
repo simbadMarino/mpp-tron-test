@@ -1,7 +1,7 @@
 # Receipt `reference` carries a `0x` prefix
 
 **Requirements not met:** SYS-601 (format of `reference`, together with SYS-710 normalization)
-**Test cases:** TC-SIT-007, TC-SIT-013, TC-SIT-019, TC-SIT-021, TC-SIT-022 A, TC-ST-002
+**Test cases:** TC-SIT-007, TC-SIT-013, TC-SIT-019, TC-SIT-021, TC-SIT-022 A, TC-SIT-024 B, TC-ST-002
 **Severity:** Minor: the payment settles, but the receipt cannot be compared directly with TRON transaction IDs.
 
 ## Summary
@@ -26,6 +26,8 @@ form the server uses for the consumed set.
 - `reference` is `0x` + txID, for example `0x3caaccaa2680…` in TC-SIT-007.
 - TC-SIT-021 sends the hash as `0x` + uppercase. The server normalizes the case (lowercase) but still
   returns `reference` with `0x`.
+- TC-SIT-024 B (permit2 from an account whose original key sits in an active permission, run 16 Dec
+  2026): the payment settles on Nile, and `reference` is `0xfda116a0f86f…`.
 
 ## Notes
 - Decision D1 in the requirements still lists the `0x` prefix on hashes as open, so SYS-601 does not

@@ -13,9 +13,9 @@ Each report covers one root cause. A test case appears in several reports when m
 | # | Issue | Requirements not met | Test cases |
 |---|---|---|---|
 | 01 | [Server configuration is checked on the first request, not at creation](01-config-not-validated-at-creation.md) | SYS-006, SYS-008, SYS-202 | TC-SIT-004 A/B, TC-SIT-009 |
-| 02 | [Receipt `reference` carries a `0x` prefix](02-receipt-reference-0x-prefix.md) | SYS-601 | TC-SIT-007, 013, 019, 021, 022 A, TC-ST-002 |
+| 02 | [Receipt `reference` carries a `0x` prefix](02-receipt-reference-0x-prefix.md) | SYS-601 | TC-SIT-007, 013, 019, 021, 022 A, 024 B, TC-ST-002 |
 | 03 | [Client hash credential carries a `0x` prefix](03-hash-credential-0x-prefix.md) | SYS-312 | TC-SIT-019 |
-| 04 | [Client transfer simulation rejects TRON USDT, whose `transfer` returns false](04-transfer-simulation-false-return.md) | SYS-505, SYS-310, SYS-501 | TC-SIT-014, 010, 016 A; TC-ST-004 C |
+| 04 | [Client and server transfer simulation reject TRON USDT, whose `transfer` returns false](04-transfer-simulation-false-return.md) | SYS-505, SYS-511, SYS-310, SYS-501 | TC-SIT-014, 010, 016 A, 023 C/E/G; TC-ST-004 C |
 | 05 | [Splits with a hash credential return `verification-failed`, not `invalid-payload`](05-splits-hash-wrong-problem-type.md) | SYS-212, SYS-701 | TC-SIT-012 |
 | 06 | [Resource sponsorship and account activation are not implemented](06-sponsorship-activation-missing.md) | SYS-006, SYS-215, SYS-510, SYS-515, SYS-516, SYS-517 | TC-SIT-015, 016 B, 017, 018 A/B |
 
@@ -32,6 +32,9 @@ Issues 09 to 11 are in mppx, a dependency of the SDK. Issue 12 is a documentatio
 Issue 13 comes from TC-ST-013 to TC-ST-017 (`npm run tc -- "TC-ST-01[3-7]"`); it is the only failure among them.
 Issues 14 and 15 come from TC-ST-018 to TC-ST-021 (`npm run tc -- "TC-ST-0(1[89]|2[01])"`). Issue 14 is in mppx;
 issue 15 is in the SDK. TC-ST-020 variant I (authorization) is skipped: authorization is R3.
+Issues 16 to 19 come from TC-ST-022 to TC-ST-024 (`npm run tc -- "TC-ST-02[2-4]"`). Issues 16, 18 and 19 are in
+the SDK. Issue 17 is withdrawn: decision D27 (16 Dec 2026) changed SYS-401 and tron-charge §6 to check the
+binding first, as mppx and the SDK do; do not report it.
 
 | # | Issue | Requirements not met | Test cases |
 |---|---|---|---|
@@ -44,6 +47,10 @@ issue 15 is in the SDK. TC-ST-020 variant I (authorization) is skipped: authoriz
 | 13 | [Client signs a challenge whose request carries a duplicate `expires`](13-client-accepts-expiry-inside-request.md) | SYS-201, SYS-106 | TC-ST-013 H |
 | 14 | [Server accepts and settles credentials that are not unpadded base64url](14-credential-base64url-decoded-leniently.md) | SYS-702, SYS-301 | TC-ST-018 D, E |
 | 15 | [Unknown `payload.type` is reported as `malformed-credential` instead of `invalid-payload`](15-unknown-payload-type-malformed-credential.md) | SYS-702 | TC-ST-018 L |
+| 16 | [A credential type the challenge does not accept is reported as `verification-failed` instead of `invalid-payload`](16-type-not-accepted-verification-failed.md) | SYS-701, SYS-401 | TC-ST-022 B, D, G, J, K |
+| 17 | ~~[Common verification steps run in a different order from SYS-401: binding before the type check](17-binding-checked-before-type.md)~~ Withdrawn (D27) | SYS-401 (order) | TC-ST-022 E (now passes) |
+| 18 | [Payment below the required amount is reported as `verification-failed` instead of `payment-insufficient`](18-underpayment-verification-failed.md) | SYS-701 (SYS-402, SYS-404) | TC-ST-023 J, TC-ST-024 L |
+| 19 | [Expired transaction or permit is reported as `verification-failed` instead of `payment-expired`](19-expired-authorization-verification-failed.md) | SYS-701 (SYS-402, SYS-404) | TC-ST-023 L, TC-ST-024 E |
 
 **Not reported:** TC-ST-010 variant A gets 403 instead of 401 when the API key is missing (SYS-103 SHOULD).
 mppx maps an "absent" attestation to 403; this may be a reasonable reading for an attestation that is

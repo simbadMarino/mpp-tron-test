@@ -707,3 +707,156 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 - A far-future expires is not refused under D26; I shows that the signature is still bounded.
 - Transaction variants use the SDK's own TronWeb transaction builder against the simulated node, so the expiry handling checked in G and J is the SDK's.
 - Automated: automation/tests/st/client-validation.test.ts
+
+
+## TC-ST-022 Common verification steps run in order before type-specific checks
+Covers: SYS-401, SYS-701, SYS-710
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001; server accepts credential type "transaction" (no authorizeHash)
+- The transport records calls to transaction inspection, simulation, node queries and broadcast (type-specific verification starts at the first of these)
+- Challenge S: issued by server S, whose route offers one split (account B, 1 base unit) with credentialTypes ["permit2", "transaction"] (the SDK accepts this route configuration), so the type step passes and only the splits step can reject a transaction credential
+- Each variant uses a new challenge, except J, which reuses the challenge it has just paid
+- Single-fault variants (one step fails, all earlier steps pass):
+  - Variant A (decode): base64url of text that is not JSON
+  - Variant B (type accepted): a hash credential (for a confirmed transfer) against a transaction-only challenge
+  - Variant C (binding): a valid transaction credential whose echoed request amount was changed
+  - Variant D (splits): a valid transaction credential for challenge S
+- Two-fault variants (the earlier step must decide the outcome):
+  - Variant E: C and B together (hash credential, echoed amount changed)
+  - Variant F: C and D together (transaction credential for challenge S, echoed amount changed)
+  - Variant G: D plus a transaction-specific fault (transaction credential for challenge S whose transfer goes to an address that is not the recipient)
+  - Variant I: C plus an unknown payload.type (payload {type: "bogus"}, echoed amount changed)
+  - Variant K: B and D together (hash credential for challenge S, whose credentialTypes do not include hash)
+  - Variant J: B plus replay (pay a challenge with a valid transaction credential, then send a hash credential for the same, now consumed challenge)
+- Variant H (control): a valid transaction credential
+
+**Steps**
+1. Request the resource and obtain a challenge (challenge S for D, F, G and K; for J, pay it first with a valid transaction credential and check 200)
+2. Build the credential for the variant and send it
+3. Check the response and the transport's call records
+
+**Expected result**
+- A: 402, malformed-credential
+- B: 402, invalid-payload (type not accepted for the challenge)
+- C: 402, invalid-challenge
+- D: 402, invalid-payload (splits require permit2, SYS-212)
+- E: 402, invalid-challenge (the binding step comes before the type step)
+- F: 402, invalid-challenge (the binding step comes before the splits step)
+- G: 402, invalid-payload (the splits step comes before transaction verification), not verification-failed
+- I: 402, invalid-challenge (the binding step comes before the payload.type check, even for a type the server does not know)
+- K: 402, invalid-payload, with a detail naming the type failure, not the splits failure (the type step comes before the splits step)
+- J: 402, invalid-payload, with a detail naming the type failure (the type step comes before replay), not a replay rejection
+- A to G and I to K: a fresh Payment challenge and no Payment-Receipt; no transaction inspection, simulation, node query or broadcast
+- H: 200 with a Payment-Receipt; the transaction was inspected (one or more times) and broadcast once
+
+**Notes**
+- Each step on its own is also covered elsewhere: decoding by TC-ST-018, accepted types by TC-ST-015, binding by TC-ST-006, splits by TC-SIT-010 to 012. This case checks the order and that no type-specific work happens after an earlier failure.
+- Problem types follow the SYS-701 charge table.
+- E, F and I check the order in the SYS-401 text ("In order: ..."), with the binding second (decision D27, 16 Dec 2026; before D27, E expected invalid-payload). mppx verifies the HMAC binding before the SDK runs, so the binding decides E, F and I.
+- K checks the type step against the splits step. Both give invalid-payload, so the order shows only in the detail; K checks the detail. The SDK checks the advertised type before splits (`assertType`, `src/protocol/Charge.ts:72-73`), as SYS-401 orders them.
+- J checks that replay (charge §8, SYS-710) comes after the type and splits steps (charge §6, D27): the proof token depends on payload.type. In the SDK the challenge record is read after `assertType` (`src/server/Charge.ts:208` then 233-237). The problem type alone cannot show the order while issue 16 stands (both rejections come out as verification-failed), so J also checks the detail.
+- Expiry (SYS-401 step 3) is not combined with other faults here; it is covered by TC-ST-013. Replay on its own is covered by TC-SIT-020.
+- Challenge S has to come from the server: mppx compares the echoed methodDetails with the route before the SDK runs, so a hand-built splits challenge is rejected as invalid-challenge there.
+- Automated: automation/tests/st/verification-order.test.ts
+
+## TC-ST-023 Transaction is checked for structure before broadcast
+Covers: SYS-402, SYS-701
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001; server accepts credential type "transaction"
+- The server uses the SDK's own TronWeb transport for transaction inspection and the account-permission check; the simulated node answers the account query with an unmodified account (own key, weight 1, threshold 1)
+- Each variant starts from a valid signed TRC-20 transfer for the challenge (to the recipient, the exact amount), changes one thing, and is signed again by the payer over the resulting transaction ID, so only the clause under test can fail
+- Variants:
+  - Variant A: the payer signed a hash other than SHA-256(raw_data) (a credential carries no txID field; the server computes the txID from raw_data)
+  - Variant B: two TriggerSmartContract contracts (the transfer twice)
+  - Variant C: one contract of another type (TransferContract, TRX)
+  - Variant D: contract_address is another TRC-20 token
+  - Variant E: call_value = 1
+  - Variant F: call_token_value = 1 with a token_id (TRC-10 value)
+  - Variant G: selector is not a9059cbb (approve, 095ea7b3, same arguments)
+  - Variant H: transfer to an address that is not the challenge recipient
+  - Variant I: transfer amount one base unit above the challenge amount
+  - Variant J: transfer amount one base unit below the challenge amount
+  - Variant K: 32 zero bytes appended to the calldata
+  - Variant L: expiration one second in the past
+  - Variant M (control): the valid transaction
+
+**Steps**
+1. Request the resource and obtain a challenge
+2. Build the variant transaction and send it as a transaction credential
+3. Check the response and the simulated node's broadcast count
+
+**Expected result**
+- A to I and K: 402, verification-failed
+- J: 402, payment-insufficient
+- L: 402, payment-expired
+- A to L: a fresh Payment challenge, no Payment-Receipt, broadcast count 0
+- M: 200 with a Payment-Receipt; broadcast count 1
+
+**Notes**
+- The clauses that need data from the TRON network (account permissions and multi-signature, owner account activated, the sponsored time window) are tested on Nile: TC-SIT-023, TC-SIT-016 and TC-SIT-017. The requirement's Verification is ST/SIT.
+- Problem types follow the SYS-701 charge table: a valid proof below the amount is payment-insufficient, and an expired signed payment authorization is payment-expired.
+- B and C are rejected by the SDK's protobuf decoder, which accepts only raw_data with one TriggerSmartContract.
+- If the SDK missed a structural check and broadcast, a real node would accept K (USDT ignores trailing calldata) and funds would move; testing these clauses offline avoids that.
+- Automated: automation/tests/st/transaction-structure.test.ts (offline; the transactions are built and signed by automation/src/tx.ts)
+
+## TC-ST-024 Permit2 credential is checked before submission
+Covers: SYS-404, SYS-320, SYS-321, SYS-213, SYS-701
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key; offline Permit2
+
+**Preconditions**
+- Same setup as TC-ST-001 with offline Permit2 (simulated node answers balance, allowance and Permit2 transfers); server accepts credential type "permit2"; relayer = Permit2 spender S
+- Balance, allowance and account permissions are not under test here (TC-SIT-024); the simulated node reports enough balance and allowance and an unmodified account
+- Each variant starts from a valid permit2 credential for the challenge, changes one thing, and the permit is signed again by the payer P with TIP-712, so only the clause under test can fail
+- Variants:
+  - Variant A: source omitted
+  - Variant B: permit signed by another key Q, source P
+  - Variant C: signed spender is Q (not methodDetails.spender, not the relayer)
+  - Variant D: challenge built by hand and signed with the server secret, whose methodDetails.spender is Q; the permit is signed for spender Q
+  - Variant E: deadline one minute in the past
+  - Variant F: witness.challengeHash of another challenge
+  - Variant G: request externalId "order-1", witness.externalId "order-2"
+  - Variant H: request without externalId, witness.externalId "x" (must be the empty string)
+  - Variant I: no splits, but two transferDetails entries
+  - Variant J: permitted token is another TRC-20 token
+  - Variant K: splits challenge (account B, 0.5 USDT); transferDetails in the wrong order (split first, primary second)
+  - Variant L: primary requestedAmount one base unit below what the challenge requires
+  - Variant M: primary transferDetails.to is an address that is not the recipient
+  - Variant N: server configured with a Permit2 spender that is not its relayer
+  - Variant O (control): valid credential, no splits, no externalId
+  - Variant P (control): valid credential for the splits challenge of K
+
+**Steps**
+1. Start the server (N: check whether it starts)
+2. Request the resource and obtain a challenge
+3. Build the variant credential and send it
+4. Check the response and the simulated node's broadcast count
+
+**Expected result**
+- A to C, F to K and M: 402, verification-failed
+- D: 402, invalid-challenge
+- E: 402, payment-expired
+- L: 402, payment-insufficient
+- A to M: a fresh Payment challenge, no Payment-Receipt, broadcast count 0
+- N: the server refuses the configuration (does not start, or answers 500 without a challenge); nothing is broadcast
+- O and P: 200 with a Payment-Receipt; broadcast count 1 each
+
+**Notes**
+- B is the reverse of TC-ST-020 H (source Q, signer P).
+- The SDK stops N at configuration (`src/server/Charge.ts:73`); the submitting account cannot differ from the spender at run time.
+- D: mppx compares the echoed methodDetails with the route before the SDK runs, so a challenge naming another spender is an altered challenge (invalid-challenge in the SYS-701 table) and never reaches the SDK's spender check.
+- I's array length is checked against the challenge's splits, so it is a transfer mismatch (verification-failed), not a wire-schema error.
+- TC-SIT-007, 008 and 013 settle valid permit2 credentials on Nile and mainnet.
+- Automated: automation/tests/st/permit2-checks.test.ts (permits re-signed by automation/src/permit2-sign.ts)

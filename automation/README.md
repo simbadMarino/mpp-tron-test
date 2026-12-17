@@ -157,5 +157,35 @@ Paid cases run on Nile with dedicated test wallets set in `automation/.env` (see
 | `NILE_EIP3009_TOKEN`, `NILE_EIP3009_NAME`, `NILE_EIP3009_VERSION` | 011 | A TRC-3009 token (USDC clone) and its EIP-712 domain; payer holds 1.5 of it |
 | `ALLOW_MAINNET_SPEND=1`, `MAINNET_*` | 008 | Spends 0.01 real USDT and real TRX; off by default |
 
+### Nile accounts for permission cases (TC-SIT-023, TC-SIT-024)
+
+`scripts/nile_setup.py` creates and maintains these accounts, paid by `NILE_FUNDER_PRIVATE_KEY`. It
+generates each account's keys once into `.nile-accounts.json` (git-ignored, mode 600; keep it like
+`.env`) and, on every run, changes only what differs from the desired state: TRX for fees, test USDT,
+Permit2 allowance and account permissions. Private keys are never printed; Nile only.
+
+| Account | State | Used by |
+|---|---|---|
+| M | 2-of-3 multi-signature (owner and active) | 023, 024 |
+| Z | Owner key rotated: original key removed | 023, 024 |
+| Y | Active permission 2 without TriggerSmartContract, 3 with it | 023 |
+| W | Owner given away; original key in an active permission with TriggerSmartContract | 024 |
+| V | Owner given away; original key in an active permission without TriggerSmartContract | 024 |
+| F1 | Unmodified; 1.0 USDT (below the 1.5 total); allowance 1.5 | 024 |
+| F2 | Unmodified; 1.5 USDT; allowance 1.0 (below the total) | 024 |
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r scripts/requirements.txt
+.venv/bin/python scripts/nile_setup.py selftest             # offline checks of the definitions
+.venv/bin/python scripts/nile_setup.py plan                 # read-only: steps and cost
+.venv/bin/python scripts/nile_setup.py apply                # asks before sending; --tc TC-SIT-023 limits it
+.venv/bin/python scripts/nile_setup.py show                 # addresses and on-chain state
+```
+
+Each account permission update costs the Nile chain fee (about 100 test TRX, read from the chain);
+the first full run needs about 1,150 test TRX (975 in top-ups plus the funder's own fees) and 15 test
+USDT in the funder. `plan` prints the exact figures. Run `apply` before each
+SIT run of these cases: it tops up what the previous run spent.
+
 TC-SIT-016 variant A funds a fresh, never-activated address with 1.5 test USDT from the payer; those
 tokens stay there. TC-SIT-020 reuses the server and txID of TC-SIT-019, so run them together.

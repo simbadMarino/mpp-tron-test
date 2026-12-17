@@ -33,4 +33,4 @@ has splits, and no receipt.
 
 ## Notes
 - The server also fetched the transaction info twice before rejecting. SYS-212 puts the splits check
-  right after the binding, expiry and consumption checks, so the rejection needs no node query.
+  right after the binding, expiry and accepted-type checks, so the rejection needs no node query.

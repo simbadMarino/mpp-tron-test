@@ -706,3 +706,100 @@ Env: Nile testnet + TRC-20 test token (SIT)
 - The allowance and balance checks happen before signing; a fresh account is used because the main payer already holds a Permit2 allowance.
 - Each run leaves the fresh accounts' leftover TRX (and the variant A/B USDT minus what was paid) on Nile.
 - Variant C: falling back to hash with 0 USDT cannot pay either; SYS-322's wording ("if either does not cover the total amount ... uses the next listed credential type") may need clarifying for the balance case.
+
+
+## TC-SIT-023 Transaction signatures must satisfy the account permission read from the network
+Covers: SYS-402, SYS-515, SYS-701
+Level: system integration / end-to-end (SIT)
+Priority: P1
+Status: automated
+Env: Nile testnet + TRC-20 test token (SIT)
+
+**Preconditions**
+- Configure the SDK for Nile testnet network (chainId = 3448148188)
+- TRC20 token configured to USDT (Nile, TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf)
+- Content fee configured to 1.5 USDT
+- Server accepts credential type "transaction"; account activation disabled (default); resource sponsorship only in variant J
+- Test accounts on Nile (set up once with AccountPermissionUpdate, reused by TC-SIT-024), each activated and holding USDT and TRX for one TRC-20 transfer per control variant:
+  - Account M (multi-signature): owner permission keys K1, K2, K3, weight 1 each, threshold 2
+  - Account Z (rotated): owner permission changed to a new key Kn only; its original key Ko removed
+  - Account Y (active permissions): owner permission its own key; active permission id 2 with key Ka2 (threshold 1) whose operations do not allow TriggerSmartContract; active permission id 3 with key Ka3 (threshold 1) whose operations allow it
+- Credentials are built by the test harness (the SDK client signs with a single key): a TRC-20 transfer to the recipient for 1.5 USDT with owner_address = the account, Permission_id as stated, signed by the stated keys
+- Record each account's USDT and TRX, the recipient's USDT, and the server fee payer and delegating account transaction lists
+- Variants:
+  - Variant A: account M, signed by K1 only (weight 1 below threshold 2)
+  - Variant B: account M, signed twice by K1 (duplicate signer)
+  - Variant C (control): account M, signed by K1 and K2
+  - Variant D: account Z, signed by the removed key Ko
+  - Variant E (control): account Z, signed by Kn
+  - Variant F: account Y, Permission_id 2, signed by Ka2 (permission does not allow TriggerSmartContract)
+  - Variant G (control): account Y, Permission_id 3, signed by Ka3
+  - Variant H: account Y, Permission_id 2, signed by Y's owner key (not a key of permission 2)
+  - Variant I: account Y, Permission_id 0, signed by a key in no permission of Y
+  - Variant J: an unmodified payer account, resourceSponsor true (delegating account as in TC-SIT-015); transaction expiration 3 seconds after signing, too short for the sponsored steps of SYS-515
+
+**Steps** (run once per variant)
+1. Client requests resource
+2. Server responds with 402 (intent "charge", credentialTypes includes "transaction"; J: resourceSponsor = true)
+3. Harness builds and signs the variant transaction and sends it as a transaction credential
+
+**Expected result**
+- A, B, D, F, H, I: 402 with problem type verification-failed; a fresh Payment challenge; no Payment-Receipt; nothing broadcast; account and recipient USDT unchanged
+- J: 402 with problem type verification-failed; a fresh Payment challenge; no Payment-Receipt; no DelegateResourceContract and no transfer
+- C, E, G: 200 with a Payment-Receipt; the transfer is SUCCESS on Nile; account USDT -1.5, recipient USDT +1.5; receipt reference = the txID in the credential
+
+**Notes**
+- The owner-account-exists clause of SYS-402 is TC-SIT-016 and TC-SIT-017; the structural clauses are TC-ST-023.
+- Without the server's check, the node rejects A, B, D, F, H and I at broadcast, but only after a sponsored server would have delegated resources; the server must reject them before any network write.
+- J: SYS-402 does not name the problem type for a too-short expiration; verification-failed follows the SYS-701 table ("other transfer mismatch"), since the transaction has not yet expired.
+- Setup cost: each AccountPermissionUpdate costs about 100 test TRX on Nile (one per account). Each control run spends 1.5 test USDT plus the account's TRX for Energy.
+- The accounts are created and topped up by automation/scripts/nile_setup.py; run `apply` before each run.
+- J is not automated yet: the SDK has no resource sponsorship (as TC-SIT-016 B); the test checks step 2 and fails.
+- Automated: automation/tests/sit/transaction-permissions.test.ts
+
+## TC-SIT-024 Permit2 is refused when the account no longer authorizes the key, or balance or allowance is short
+Covers: SYS-404, SYS-701
+Level: system integration / end-to-end (SIT)
+Priority: P1
+Status: automated
+Env: Nile testnet + TRC-20 test token (SIT)
+
+**Preconditions**
+- Configure the SDK for Nile testnet network (chainId = 3448148188, permit2 CA=TEetQ5ohtKF5eAF9ec6jbvdTzcLDsB6jTs)
+- TRC20 token configured to USDT (Nile, TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf)
+- Content fee configured to 1.5 USDT
+- Server accepts credential type "permit2"; server fee payer (spender) funded with TRX/Energy for one Permit2 transfer
+- Credentials are built by the test harness: a TIP-712 permit for the challenge signed by the stated key, with source = the stated account (the SDK client refuses to sign without balance and allowance, SYS-322, so it cannot build C and D)
+- Test accounts on Nile (from TC-SIT-023 where named), each holding a Permit2 allowance for USDT approved before any permission change:
+  - Account Z (rotated): owner key Kn only; original key Ko removed; holds 1.5 USDT; Permit2 allowance 1.5 USDT approved with Ko before the rotation
+  - Account W: owner permission given to another key; active permission id 2 holds W's original key Kw (weight 1, threshold 1) and allows TriggerSmartContract; holds 1.5 USDT; allowance 1.5 USDT
+  - Account V: owner permission given to another key; active permission id 2 holds V's original key Kv (weight 1, threshold 1) but does not allow TriggerSmartContract; holds 1.5 USDT; allowance 1.5 USDT
+  - Account M (multi-signature, from TC-SIT-023): K1 is M's original key; holds 1.5 USDT; allowance 1.5 USDT approved before the change
+  - Fresh account F1: unmodified; holds 1.0 USDT; allowance 1.5 USDT
+  - Fresh account F2: unmodified; holds 1.5 USDT; allowance 1.0 USDT
+- Record each account's USDT and Permit2 allowance, the recipient's USDT, and the spender's transaction list
+- Variants:
+  - Variant A: account Z, permit signed by the removed key Ko
+  - Variant B (control): account W, permit signed by Kw (an active permission that allows TriggerSmartContract)
+  - Variant C: account F1, balance 1.0 below the total 1.5
+  - Variant D: account F2, allowance 1.0 below the total 1.5
+  - Variant E: account V, permit signed by Kv (the active permission does not allow TriggerSmartContract)
+  - Variant F: account M, permit signed by K1 (weight 1 below threshold 2)
+
+**Steps** (run once per variant)
+1. Client requests resource
+2. Server responds with 402 (intent "charge", credentialTypes includes "permit2")
+3. Harness signs the variant permit and sends it as a permit2 credential
+
+**Expected result**
+- A, E, F: 402 with problem type verification-failed and a detail saying the account's permissions no longer authorize the signing key; a fresh Payment challenge; no Payment-Receipt; nothing submitted; account USDT and allowance unchanged
+- C, D: 402 with problem type verification-failed; a fresh Payment challenge; no Payment-Receipt; nothing submitted
+- B: 200 with a Payment-Receipt; Permit2 transfer SUCCESS on Nile; account W USDT -1.5, recipient USDT +1.5
+
+**Notes**
+- The Permit2 contract checks the signature with ecrecover and ignores TRON permissions, so it would execute A, E and F; the SDK's check is the only guard (SYS-404 note). Revoking the approval is the only protection against direct calls to Permit2.
+- F follows D7: multi-signature accounts cannot use permit2.
+- The signature, spender, deadline, witness and transfer-detail clauses are TC-ST-024. The spender-equals-submitter rule is enforced by the SDK at configuration, so it is checked in TC-ST-024 N, not here.
+- Setup cost: each AccountPermissionUpdate costs about 100 test TRX on Nile (W and V are new; Z and M come from TC-SIT-023). B spends 1.5 test USDT plus the spender's TRX/Energy.
+- The accounts are created and topped up by automation/scripts/nile_setup.py; run `apply` before each run (B uses up W's allowance).
+- Automated: automation/tests/sit/permit2-permissions.test.ts
