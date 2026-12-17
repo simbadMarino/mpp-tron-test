@@ -160,7 +160,7 @@ Env: local compliance server with a known secret key; simulated TRON node (no ne
 
 
 ## TC-ST-006 Server rejects a credential whose echoed challenge was changed
-Covers: SYS-109, SYS-110, SYS-112
+Covers: SYS-109, SYS-110, SYS-112, SYS-703
 Level: system (ST)
 Priority: P1
 Status: automated
@@ -187,13 +187,14 @@ Env: simulated TRON node (no network, no funds), local compliance server
 4. Check the simulated node broadcast count and the handler call count
 
 **Expected result**
-- Variants A to H: step 3 returns 402 with a fresh challenge with a new id and no Payment-Receipt; Problem Details names the failure (invalid challenge or verification failed); broadcast count 0; the handler did not run
+- Variants A to H: step 3 returns 402 with a fresh challenge with a new id and no Payment-Receipt; Problem Details type invalid-challenge (the binding check fails, SYS-703); broadcast count 0; the handler did not run
 - Variants I and J: step 3 returns 200 with a Payment-Receipt with status "success"; broadcast count 1; the handler ran exactly once
 
 **Notes**
 - Variant I checks that description is not bound (SYS-109) on the server's verification side; TC-ST-005 checks it on issuance.
 - Variant J checks that unknown parameters and fields are ignored (SYS-110) while known ones stay bound.
 - Every variant uses a new challenge, so a rejection cannot come from replay protection.
+- SYS-703: A to H cover its binding-failure half (tightened 17 Dec 2026 from "invalid-challenge or verification-failed"). Its consumed-challenge half is TC-ST-027.
 - The default field is used because the SDK reads credentials only from Authorization (TC-ST-009); with Payment-Authorization that bug would hide every binding check.
 - Automated: automation/tests/st/challenge-binding.test.ts
 
@@ -677,7 +678,7 @@ Env: simulated TRON node (no network, no funds), local compliance server; offlin
 - Automated: automation/tests/st/source.test.ts (variant I as a skipped test)
 
 ## TC-ST-021 Client validates the challenge before paying
-Covers: SYS-304, SYS-106
+Covers: SYS-304, SYS-106, SYS-713
 Level: system (ST)
 Priority: P1
 Status: automated
@@ -697,6 +698,7 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
   - Variant H: expires one minute in the past (permit2)
   - Variant I (permit2, control): valid challenge whose expires is 10 minutes ahead
   - Variant J (transaction, control): valid challenge whose expires is 30 seconds ahead (shorter than the default transaction lifetime)
+  - Variant K (permit2): credentialTypes ["permit2"] only, and methodDetails.permit2Address is a contract other than the Permit2 deployment for the challenge chainId (SYS-014)
 
 **Steps**
 1. Give the challenge to the SDK client and ask it to create a credential
@@ -704,8 +706,8 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 3. Variants I and J: decode the credential
 
 **Expected result**
-- Step 1 (A to H): the client refuses the challenge with an error
-- Step 2 (A to H): signature count 0 and broadcast count 0
+- Step 1 (A to H, K): the client refuses the challenge with an error
+- Step 2 (A to H, K): signature count 0 and broadcast count 0
 - Step 3 (I): permit.deadline is at most the earlier of the challenge expires and 5 minutes after signing (here: 5 minutes after signing)
 - Step 3 (J): the signed transaction's expiration is at most the earlier of the challenge expires and 5 minutes after signing (here: the challenge expires)
 
@@ -714,6 +716,7 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 - The validity-window rule is D26 (resolved 15 Dec 2026): refuse expired challenges; every signed authorization ends at the earlier of the challenge expiry and 5 minutes after signing. G and H also check SYS-106 (never submit for an expired challenge).
 - A far-future expires is not refused under D26; I shows that the signature is still bounded.
 - Transaction variants use the SDK's own TronWeb transaction builder against the simulated node, so the expiry handling checked in G and J is the SDK's.
+- K covers the client half of SYS-713 (SHOULD): sign a permit only for the SYS-014 deployment. The SDK drops permit2 from the usable types when the address differs (`src/client/Charge.ts:62`); with no other type offered it signs nothing. The server half is TC-ST-024 Q.
 - Automated: automation/tests/st/client-validation.test.ts
 
 
@@ -768,7 +771,7 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 - E, F and I check the order in the SYS-401 text ("In order: ..."), with the binding second (decision D27, 16 Dec 2026; before D27, E expected invalid-payload). mppx verifies the HMAC binding before the SDK runs, so the binding decides E, F and I.
 - K checks the type step against the splits step. Both give invalid-payload, so the order shows only in the detail; K checks the detail. The SDK checks the advertised type before splits (`assertType`, `src/protocol/Charge.ts:72-73`), as SYS-401 orders them.
 - J checks that replay (charge §8, SYS-710) comes after the type and splits steps (charge §6, D27): the proof token depends on payload.type. In the SDK the challenge record is read after `assertType` (`src/server/Charge.ts:208` then 233-237). The problem type alone cannot show the order while issue 16 stands (both rejections come out as verification-failed), so J also checks the detail.
-- Expiry (SYS-401 step 3) is not combined with other faults here; it is covered by TC-ST-013. Replay on its own is covered by TC-SIT-020.
+- Expiry (SYS-401 step 3) is not combined with other faults here; the server side is covered by TC-ST-028 (TC-ST-013 checks only the client). Replay on its own is covered by TC-SIT-020.
 - Challenge S has to come from the server: mppx compares the echoed methodDetails with the route before the SDK runs, so a hand-built splits challenge is rejected as invalid-challenge there.
 - Automated: automation/tests/st/verification-order.test.ts
 
@@ -818,7 +821,7 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 - Automated: automation/tests/st/transaction-structure.test.ts (offline; the transactions are built and signed by automation/src/tx.ts)
 
 ## TC-ST-024 Permit2 credential is checked before submission
-Covers: SYS-404, SYS-320, SYS-321, SYS-213, SYS-701
+Covers: SYS-404, SYS-320, SYS-321, SYS-213, SYS-701, SYS-704, SYS-713
 Level: system (ST)
 Priority: P1
 Status: automated
@@ -845,6 +848,7 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
   - Variant N: server configured with a Permit2 spender that is not its relayer
   - Variant O (control): valid credential, no splits, no externalId
   - Variant P (control): valid credential for the splits challenge of K
+  - Variant Q: valid credential whose permit nonce Permit2 reports as already used (the simulated node answers nonceBitmap with the nonce's bit set)
 
 **Steps**
 1. Start the server (N: check whether it starts)
@@ -853,11 +857,11 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 4. Check the response and the simulated node's broadcast count
 
 **Expected result**
-- A to C, F to K and M: 402, verification-failed
+- A to C, F to K, M and Q: 402, verification-failed
 - D: 402, invalid-challenge
 - E: 402, payment-expired
 - L: 402, payment-insufficient
-- A to M: a fresh Payment challenge, no Payment-Receipt, broadcast count 0
+- A to M and Q: a fresh Payment challenge, no Payment-Receipt, broadcast count 0
 - N: the server refuses the configuration (does not start, or answers 500 without a challenge); nothing is broadcast
 - O and P: 200 with a Payment-Receipt; broadcast count 1 each
 
@@ -867,6 +871,8 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 - D: mppx compares the echoed methodDetails with the route before the SDK runs, so a challenge naming another spender is an altered challenge (invalid-challenge in the SYS-701 table) and never reaches the SDK's spender check.
 - I's array length is checked against the challenge's splits, so it is a transfer mismatch (verification-failed), not a wire-schema error.
 - TC-SIT-007, 008 and 013 settle valid permit2 credentials on Nile and mainnet.
+- E also covers SYS-704 for a Permit2 deadline that has passed (payment-expired, nothing submitted); the expired-challenge clause is TC-ST-028.
+- Q covers the server half of SYS-713: an already used nonce is an ordinary verification failure (the SDK reads it at `src/server/Charge.ts:259`). The client half is TC-ST-021 K.
 - Automated: automation/tests/st/permit2-checks.test.ts (permits re-signed by automation/src/permit2-sign.ts)
 
 
@@ -911,3 +917,156 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 - From the SDK code (src/client/Charge.ts lines 71–74), E is expected to fail: the SDK client keeps the first credential for its challenge only and, for a new challenge of the same order, raises an outcome-unknown error instead of resending it.
 - D10 (response status and retry of a pending attempt) is still open; none of these variants depends on the status the server returns for a pending attempt.
 - Automated: automation/tests/st/no-double-pay.test.ts
+
+
+## TC-ST-026 No Payment-Receipt on any non-2xx response
+Covers: SYS-602
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001; server accepts "transaction" and "hash"; a second route behind the API-key check of TC-ST-010; a route that the application can mark removed (TC-ST-012); a route whose handler denies delivery after payment with 403 (TC-ST-011)
+- Variants (each produces one kind of non-2xx answer; the way to produce it is the one of the named test case):
+  - Variant A: 400: one request carrying two Payment credentials (TC-ST-009 step 4)
+  - Variant B: 401: valid credential with a malformed API key (TC-ST-010)
+  - Variant C: 403 before payment: the API key is recognized but denied by policy (TC-ST-010)
+  - Variant D: 403 after settlement: the handler denies delivery (TC-ST-011)
+  - Variant E: 404/410: valid credential for a removed resource (TC-ST-012)
+  - Variant F: 402 invalid-challenge: echoed realm changed (TC-ST-006 A)
+  - Variant G: 402 malformed-credential: credential that is not base64url JSON (TC-ST-018)
+  - Variant H: 402 verification-failed: transfer to another recipient (TC-ST-023 H)
+  - Variant I: 402 payment-insufficient: amount one base unit below (TC-ST-023 J)
+  - Variant J: 402 payment-expired: credential for a challenge that has expired (built as in TC-ST-028 A)
+  - Variant K: 5xx after the broadcast: the simulated node fails every transaction-info query (RPC outage)
+  - Variant L: 5xx or other non-2xx after the broadcast: the transaction is never included and the confirmation timeout passes
+  - Variant M: 5xx before the broadcast: the node fails while the server checks its configuration on the first paid request
+  - Variant N (control): a valid credential gets 200 with a Payment-Receipt
+
+**Steps** (run once per variant)
+1. Request the resource and obtain a challenge (C: without a key)
+2. Produce the variant's response
+3. Read the status, the headers and the body
+
+**Expected result**
+- A to M: the status is not 2xx; there is no Payment-Receipt header
+- A to M: every error body is Problem Details (content type application/problem+json, with type, title and status); the failure is expressed only by the status and the Problem Details
+- K and L: no Payment-Receipt even though the transaction was broadcast; broadcast count 1; the handler did not run
+- N: 200 with a Payment-Receipt
+
+**Notes**
+- Most test cases already check "no Payment-Receipt" for their own rejection; this case gathers every kind of non-2xx answer in one place, and adds the answers after a broadcast (K, L) and before one (M), where a receipt could leak.
+- The status of K and L depends on D10 (open); the test does not check which non-2xx status it is.
+- A, B, C and E are answered before payment processing; the receipt is checked anyway, since SYS-602 has no exception.
+- Last run (17 Dec 2026): A fails because the request is settled with 200 (issue 10); D fails because the 403 carries a Payment-Receipt (issue 11); B and C have no receipt but fail the Problem Details check: mppx's attestation answers 401/403 with a text/plain body (issue 21). K, L and M pass.
+- Automated: automation/tests/st/no-receipt-on-error.test.ts
+
+
+## TC-ST-027 Unknown or consumed challenge id is rejected as invalid-challenge
+Covers: SYS-703, SYS-701
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001; server accepts credential type "transaction"; no idempotent-retry support in the test application (SYS-121 does not apply)
+- Variants:
+  - Variant A: a challenge with an id the server never issued (the id is changed in the echoed challenge, so the binding check fails), with a valid signed transaction
+  - Variant B: a challenge already paid in an accepted payment, presented again with a different valid proof (a new signed transaction for the same terms)
+  - Variant C: the accepted credential of B's first payment, sent again unchanged
+  - Variant D (control): a fresh challenge with a valid credential
+
+**Steps** (run once per variant)
+1. Request the resource and obtain a challenge
+2. B and C: pay it with a valid credential and keep it (200)
+3. Send the variant credential
+4. Check the response, the broadcast count and the handler call count
+
+**Expected result**
+- A, B, C: 402 with Problem Details type invalid-challenge, a fresh Payment challenge and no Payment-Receipt
+- A, B, C: no broadcast in step 3; the handler does not run again (B, C: it ran once, in step 2)
+- D: 200 with a Payment-Receipt; broadcast count 1
+
+**Notes**
+- The binding-failure half of SYS-703 is also checked for each bound field in TC-ST-006 A to H.
+- B and C present a consumed challenge with an accepted payload.type, so by charge §6 (D27) every step up to the splits step passes and the rejection is the replay one; SYS-703 requires invalid-challenge for it, while a reused proof under a new challenge is verification-failed (TC-SIT-020).
+- Last run (17 Dec 2026): A and D pass. B and C fail: the SDK answers verification-failed, with "Payment credential does not match the reserved charge." (B) and "Challenge already used." (C, `src/server/Charge.ts:236`); mppx does not track used challenges (issue 20).
+- Automated: automation/tests/st/challenge-reuse.test.ts
+
+
+## TC-ST-028 Expired challenge is rejected as payment-expired, even with a valid payment
+Covers: SYS-704, SYS-701
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key; offline Permit2
+
+**Preconditions**
+- Same setup as TC-ST-001, with routes for "transaction", "permit2" (offline Permit2 as TC-ST-024) and "hash"; challenges are issued by the route with its default lifetime
+- The challenge is one the server really issued: the SDK keeps a registry of issued challenges, so a challenge signed by the test with another expires is unknown (invalid-challenge)
+- Credentials are built by the test harness after the challenge has expired, so that the payment itself is still valid (the SDK client bounds its authorizations by the challenge expiry, D26):
+  - Variant A: transaction credential whose transaction expiration is 60 seconds after signing
+  - Variant B: permit2 credential whose permit deadline is 5 minutes after signing
+  - Variant C: hash credential for a transfer the client broadcast and the simulated node reports as successful
+  - Variant D (control): A, sent before the challenge expires
+
+**Steps** (run once per variant)
+1. Request the resource and obtain a challenge
+2. Let the challenge expire: move the clock one second past its expires (D: skip this step)
+3. Build the variant credential
+4. Send the credential
+5. Check the response, the broadcast and submission counts and the handler call count
+
+**Expected result**
+- A, B, C: 402 with Problem Details type payment-expired, a fresh Payment challenge and no Payment-Receipt
+- A, B: nothing broadcast or submitted; C: the server makes no transfer of its own
+- A, B, C: the handler does not run
+- D: 200 with a Payment-Receipt; broadcast count 1
+
+**Notes**
+- The second clause of SYS-704 (a Permit2 deadline that has passed) is TC-ST-024 E; the token-authorization clause belongs to authorization credentials (R3).
+- mppx checks the challenge expiry before the SDK runs (`Expires.assert`), and the SDK checks it again for hash credentials and before broadcast.
+- Automation moves only the clock (Date) instead of waiting for the default lifetime; the server, the simulated node and the harness all read the same clock.
+- Automated: automation/tests/st/challenge-expiry.test.ts
+
+
+## TC-ST-029 Concurrent submissions settle at most one payment
+Covers: SYS-712, SYS-710
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server(s) with a known secret key
+
+**Preconditions**
+- Same setup as TC-ST-001; server accepts "transaction" and "hash"; the simulated node reports a broadcast transaction in a block only 1 second after the broadcast, so concurrent requests overlap while the first one is still settling
+- The handler counts its calls; the simulated node counts broadcasts and records which transactions it saw
+- Variants (all requests of a variant are sent at the same moment):
+  - Variant A: the same transaction credential sent 5 times
+  - Variant B: two different valid transaction credentials (two different signed transfers) for the same challenge
+  - Variant C: one transfer the client broadcast, sent as a hash credential under two different challenges
+  - Variant D: as B, but against two server instances that share one store (two servers built on the same store, secret and realm)
+  - Variant E: two sponsored transaction credentials from the same payer for two challenges (resource sponsorship, SYS-515): the attempts are handled one after the other
+
+**Steps** (run once per variant)
+1. Request the challenge(s)
+2. Build the variant credentials
+3. Send all requests at once and wait for every response
+4. Check the responses, the broadcast count and the handler call count
+
+**Expected result**
+- A to D: exactly one 200 with a Payment-Receipt; every other response is non-2xx without a Payment-Receipt
+- A, B, D: broadcast count 1 (one server-initiated payment); C: no broadcast by the server; one accepted charge
+- A to D: the handler ran exactly once
+- E: the second sponsored attempt starts only after the first has finished (no overlapping delegation for one payer)
+- D: the losing request is refused by the shared reservation, not as an unknown challenge (not invalid-challenge)
+
+**Notes**
+- A shares a challenge and a proof, B and D share a challenge with different proofs, C shares a proof across challenges: the three cases SYS-712 names.
+- D checks the "across server instances" clause: the reservation lives in the shared store (SYS-710, SYS-711), not in one server's memory.
+- E: the SDK has no resource sponsorship (TC-SIT-015), so E is expected to fail until it does.
+- The status of the losing requests is not fixed here (D10 is open for pending attempts); only "not 2xx and no receipt" is checked.
+- Verification is ST only for now (decided 17 Dec 2026); a Nile run would need permit2 credentials while issue 04 blocks transaction credentials.
+- Last run (17 Dec 2026): A to D pass (the losers get verification-failed: "does not match the reserved charge" or "already been consumed"); E fails because the SDK offers no resourceSponsor (issue 06).
+- Automated: automation/tests/st/concurrency.test.ts

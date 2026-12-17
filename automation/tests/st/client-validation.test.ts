@@ -79,6 +79,9 @@ describe('Client validates the challenge before paying (ST)', () => {
     ['F', 'permit2', 'splits totalling the amount', i => ({ request: withSplits(i.request, [{ recipient: B, amount: AMOUNT }]) })],
     ['G', 'transaction', 'expires one minute in the past', () => ({ expires: inMinutes(-1) })],
     ['H', 'permit2', 'expires one minute in the past', () => ({ expires: inMinutes(-1) })],
+    // SYS-713 (SHOULD): permit2Address other than the SYS-014 deployment for the chainId; permit2 is the only type offered.
+    ['K', 'permit2', 'a permit2Address that is not the Permit2 deployment', i => ({ request: { ...i.request,
+      methodDetails: { ...i.request.methodDetails, credentialTypes: ['permit2'], permit2Address: OTHER_TOKEN } } })],
   ]
   for (const [variant, type, label, change] of refused) {
     // Automates: TC-ST-021

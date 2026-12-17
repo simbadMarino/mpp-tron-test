@@ -1,7 +1,7 @@
 # Resource sponsorship and account activation are not implemented
 
-**Requirements not met:** SYS-215, SYS-510, SYS-515, SYS-516, SYS-517, and the sponsorship and activation settings of SYS-006
-**Test cases:** TC-SIT-015, TC-SIT-016 variant B, TC-SIT-017, TC-SIT-018 variants A and B
+**Requirements not met:** SYS-215, SYS-510, SYS-515, SYS-516, SYS-517, the sponsorship and activation settings of SYS-006, and the sponsored-attempt clause of SYS-712
+**Test cases:** TC-SIT-015, TC-SIT-016 variant B, TC-SIT-017, TC-SIT-018 variants A and B, TC-ST-029 variant E
 **Severity:** Feature missing (R1 in the requirements; release pending decision D19).
 
 ## Summary
@@ -37,6 +37,7 @@ and a configuration that enables activation without sponsorship is not rejected.
   - the pool limit (TC-SIT-018 B).
 
 ## Notes
+- TC-ST-029 E (offline) stops at the same point as TC-SIT-015: with sponsorship configured, the challenge has no `resourceSponsor`, so serialization of sponsored attempts per payer (SYS-712, SYS-515) cannot be tested.
 - The option names the test harness uses (`resourceSponsor`, `accountActivation`) are placeholders.
   Section 20.1 of the system requirements lists every setting the SDK needs to expose. Once the SDK
   names them, the tests will be aligned and steps 3 onward automated.

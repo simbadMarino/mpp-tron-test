@@ -102,6 +102,20 @@ describe('Permit2 credential is checked before submission (ST)', () => {
   }
 
   // Automates: TC-ST-024
+  test('TC-ST-024 variant Q permit nonce already used: 402 verification-failed, nothing submitted', async () => {
+    const { sim, server, valid } = await setup()
+    // The client signed with an unused nonce; by the time the server checks, Permit2 reports it used (SYS-713).
+    sim.flags.noncesUsed = true
+    const response = await fetch(server.resourceUrl, { headers: { authorization: valid } })
+    const p = await problem(response)
+    expect.soft(response.status, 'step 4: 402').toBe(402)
+    expect.soft(p.type, `step 4: problem type verification-failed (detail: ${p.detail})`).toBe(problemType('verification-failed'))
+    expect.soft(paymentChallenges(response).length, 'step 4: fresh Payment challenge').toBe(1)
+    expect.soft(receipt(response), 'step 4: no Payment-Receipt').toBeUndefined()
+    expect.soft(sim.counters.broadcasts, 'step 4: nothing submitted').toBe(0)
+  })
+
+  // Automates: TC-ST-024
   test('TC-ST-024 variant N server configured with a Permit2 spender that is not its relayer is refused', async () => {
     const sim = permit2Simulation()
     const options: ServerOptions = { transport: sim.server, currency: token, recipient, amount: AMOUNT, credentialTypes: ['permit2'], permit2: { spender: Q },

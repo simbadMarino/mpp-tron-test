@@ -1,7 +1,7 @@
 # Payment-Receipt is sent with a 403 when the handler denies delivery after settlement
 
-**Requirements not met:** SYS-122
-**Test case:** TC-ST-011
+**Requirements not met:** SYS-122, SYS-602
+**Test cases:** TC-ST-011, TC-ST-026 variant D
 **Severity:** Major: the client receives a receipt for a request that was denied.
 
 ## Summary
@@ -12,6 +12,7 @@ delivery with 403 (access policy), the 403 still carries the receipt.
 ## Requirements
 - **SYS-122:** if payment settled but access policy denies delivery, the server returns 403 without a
   Payment challenge or receipt.
+- **SYS-602:** Payment-Receipt never appears on a non-2xx response.
 
 ## Steps to reproduce
 Offline, no funds:

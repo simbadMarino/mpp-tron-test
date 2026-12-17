@@ -123,7 +123,7 @@ describe('Server rejects a changed echoed challenge (ST)', () => {
         expect.soft(fresh.length, 'step 3: fresh challenge').toBe(1)
         expect.soft(fresh[0]?.params.id, 'step 3: fresh challenge has a new id').not.toBe(challenge!.id)
         const body = await response.clone().json().catch(() => ({}))
-        expect.soft(String(body.type ?? ''), 'step 3: problem type names the failure').toMatch(/invalid-challenge|verification-failed/)
+        expect.soft(String(body.type ?? ''), 'step 3: problem type invalid-challenge (binding fails, SYS-703)').toMatch(/\/invalid-challenge$/)
         expect.soft(sim.counters.broadcasts, 'step 4: nothing broadcast').toBe(0)
         expect.soft(server.handlerCalls(), 'step 4: handler did not run').toBe(0)
       }

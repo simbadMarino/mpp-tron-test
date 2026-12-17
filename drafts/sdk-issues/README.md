@@ -17,7 +17,7 @@ Each report covers one root cause. A test case appears in several reports when m
 | 03 | [Client hash credential carries a `0x` prefix](03-hash-credential-0x-prefix.md) | SYS-312 | TC-SIT-019 |
 | 04 | [Client and server transfer simulation reject TRON USDT, whose `transfer` returns false](04-transfer-simulation-false-return.md) | SYS-505, SYS-511, SYS-310, SYS-501 | TC-SIT-014, 010, 016 A, 023 C/E/G, 025; TC-ST-004 C |
 | 05 | [Splits with a hash credential return `verification-failed`, not `invalid-payload`](05-splits-hash-wrong-problem-type.md) | SYS-212, SYS-701 | TC-SIT-012 |
-| 06 | [Resource sponsorship and account activation are not implemented](06-sponsorship-activation-missing.md) | SYS-006, SYS-215, SYS-510, SYS-515, SYS-516, SYS-517 | TC-SIT-015, 016 B, 017, 018 A/B |
+| 06 | [Resource sponsorship and account activation are not implemented](06-sponsorship-activation-missing.md) | SYS-006, SYS-215, SYS-510, SYS-515, SYS-516, SYS-517, SYS-712 | TC-SIT-015, 016 B, 017, 018 A/B; TC-ST-029 E |
 
 **Not reported (skipped by the environment):**
 - TC-SIT-008: mainnet spending is off.
@@ -41,8 +41,8 @@ binding first, as mppx and the SDK do; do not report it.
 | 07 | [Server announces `Payment-Authorization` but reads the credential only from `Authorization`](07-payment-authorization-not-read.md) | SYS-117 | TC-ST-009 step 2 (masks TC-ST-008 B) |
 | 08 | [Server rejects a credential whose echoed `description` differs](08-description-bound-on-verification.md) | SYS-109 | TC-ST-006 I |
 | 09 | [Client sends the credential in whatever header the challenge names](09-client-uses-unsupported-credential-header.md) | SYS-116 | TC-ST-008 C |
-| 10 | [Request with two Payment credentials is settled instead of rejected with 400](10-multiple-credentials-accepted.md) | SYS-118 (SHOULD) | TC-ST-009 step 4 |
-| 11 | [Payment-Receipt is sent with a 403 when the handler denies delivery after settlement](11-receipt-on-post-settlement-403.md) | SYS-122 | TC-ST-011 |
+| 10 | [Request with two Payment credentials is settled instead of rejected with 400](10-multiple-credentials-accepted.md) | SYS-118 (SHOULD) | TC-ST-009 step 4, TC-ST-026 A |
+| 11 | [Payment-Receipt is sent with a 403 when the handler denies delivery after settlement](11-receipt-on-post-settlement-403.md) | SYS-122, SYS-602 | TC-ST-011, TC-ST-026 D |
 | 12 | [Docs: the handler examples settle before the app can answer 404/410 for a removed resource](12-docs-removed-resource-before-settlement.md) | SYS-128 (at risk; documentation) | TC-ST-012 (passes) |
 | 13 | [Client signs a challenge whose request carries a duplicate `expires`](13-client-accepts-expiry-inside-request.md) | SYS-201, SYS-106 | TC-ST-013 H |
 | 14 | [Server accepts and settles credentials that are not unpadded base64url](14-credential-base64url-decoded-leniently.md) | SYS-702, SYS-301 | TC-ST-018 D, E |
@@ -51,6 +51,17 @@ binding first, as mppx and the SDK do; do not report it.
 | 17 | ~~[Common verification steps run in a different order from SYS-401: binding before the type check](17-binding-checked-before-type.md)~~ Withdrawn (D27) | SYS-401 (order) | TC-ST-022 E (now passes) |
 | 18 | [Payment below the required amount is reported as `verification-failed` instead of `payment-insufficient`](18-underpayment-verification-failed.md) | SYS-701 (SYS-402, SYS-404) | TC-ST-023 J, TC-ST-024 L |
 | 19 | [Expired transaction or permit is reported as `verification-failed` instead of `payment-expired`](19-expired-authorization-verification-failed.md) | SYS-701 (SYS-402, SYS-404) | TC-ST-023 L, TC-ST-024 E |
+
+## ST run 2026-12-17 (offline)
+
+Issues 20 and 21 come from TC-ST-026 to TC-ST-029 (`npm run tc -- "TC-ST-02[6-9]"`, no network, no funds).
+Issue 20 is in the SDK; issue 21 is in mppx. The other failures of that run are existing issues: TC-ST-026 A
+(issue 10), TC-ST-026 D (issue 11) and TC-ST-029 E (issue 06), added to those rows above.
+
+| # | Issue | Requirements not met | Test cases |
+|---|---|---|---|
+| 20 | [A challenge that already paid is reported as `verification-failed` instead of `invalid-challenge`](20-consumed-challenge-verification-failed.md) | SYS-703 (SYS-701) | TC-ST-027 B, C |
+| 21 | [Failed request attestation is answered with plain text instead of Problem Details](21-attestation-errors-not-problem-details.md) | SYS-602 | TC-ST-026 B, C |
 
 **Not reported:** TC-ST-010 variant A gets 403 instead of 401 when the API key is missing (SYS-103 SHOULD).
 mppx maps an "absent" attestation to 403; this may be a reasonable reading for an attestation that is

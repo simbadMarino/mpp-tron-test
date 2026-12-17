@@ -68,6 +68,8 @@ function offlineInspector() {
 export type SimFlags = {
   pending: boolean; failed: boolean; wrongAmount: boolean; wrongRecipient: boolean; wrongPayer: boolean
   wrongToken: boolean; missingLog: boolean; rpcFailure: boolean; currentBlock: number
+  /** Permit2 nonceBitmap reports every nonce as used (TC-ST-024 Q). */
+  noncesUsed: boolean
   /** Refuse this many of the next broadcasts as the node would (definitive, nothing submitted); counted as broadcasts (TC-ST-025 C, D). */
   refuseBroadcasts: number
   /** Milliseconds after the broadcast before the full-node endpoint reports the transaction in a block (TC-ST-001 B). */
@@ -78,7 +80,7 @@ export type SimFlags = {
 
 export function simulatedTransport() {
   const flags: SimFlags = { pending: false, failed: false, wrongAmount: false, wrongRecipient: false, wrongPayer: false,
-    wrongToken: false, missingLog: false, rpcFailure: false, currentBlock: 100, includeAfterMs: 0, solidifyAfterMs: 0, refuseBroadcasts: 0 }
+    wrongToken: false, missingLog: false, rpcFailure: false, currentBlock: 100, includeAfterMs: 0, solidifyAfterMs: 0, refuseBroadcasts: 0, noncesUsed: false }
   const counters = { signatures: 0, broadcasts: 0, queries: 0, simulations: 0 }
   const txs = new Map<Hex, { from: Address; to: Address; data: Hex }>()
   const broadcastAt = new Map<Hex, number>()
@@ -193,7 +195,8 @@ export function permit2Simulation() {
   const signTypedData = createTronWebTransport(payerWallet, { chainId }).signTypedData!
   const large = `0x${(2n ** 128n).toString(16).padStart(64, '0')}` as Hex
   const balanceOrAllowance = /^0x(70a08231|dd62ed3e)/
-  const constantCall = async (_to: Address, data: Hex) => balanceOrAllowance.test(data) ? large : `0x${'0'.repeat(64)}` as Hex
+  const constantCall = async (_to: Address, data: Hex) => balanceOrAllowance.test(data) ? large
+    : sim.flags.noncesUsed && data.startsWith('0x4fe02b44') ? `0x${'f'.repeat(64)}` as Hex : `0x${'0'.repeat(64)}` as Hex
   // The relayer (spender) signs the transactions the server submits, with its own key and sequence.
   const spenderWallet = new TronWeb({ fullHost: 'http://127.0.0.1:1', privateKey: '5'.repeat(64) })
   let serverSequence = 10_000

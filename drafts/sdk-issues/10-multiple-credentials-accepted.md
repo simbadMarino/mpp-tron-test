@@ -1,7 +1,7 @@
 # Request with two Payment credentials is settled instead of rejected with 400
 
 **Requirements not met:** SYS-118 (server SHOULD)
-**Test case:** TC-ST-009 step 4
+**Test cases:** TC-ST-009 step 4, TC-ST-026 variant A
 **Severity:** Minor: SHOULD-level; one of the two payments settles and the request succeeds.
 
 ## Summary

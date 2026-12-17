@@ -36,7 +36,7 @@ export type ServerOptions = {
    * mppx server options: requiresAuth selects Payment-Authorization for the credential; attestation adds
    * other-authentication verifiers checked before any payment processing (TC-ST-010).
    */
-  mppx?: { requiresAuth?: boolean; attestation?: NonNullable<Parameters<typeof ServerMppx.create>[0]['attestation']> }
+  mppx?: { requiresAuth?: boolean; attestation?: NonNullable<Parameters<typeof ServerMppx.create>[0]['attestation']>; realm?: string }
   /** After the SDK accepts the payment, the handler denies delivery with this response instead of 200 (TC-ST-011). */
   denyAfterPayment?: { status: number; body: Record<string, unknown> }
   /**
