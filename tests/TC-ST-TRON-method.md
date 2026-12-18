@@ -1070,3 +1070,120 @@ Env: simulated TRON node (no network, no funds), local compliance server(s) with
 - Verification is ST only for now (decided 17 Dec 2026); a Nile run would need permit2 credentials while issue 04 blocks transaction credentials.
 - Last run (17 Dec 2026): A to D pass (the losers get verification-failed: "does not match the reserved charge" or "already been consumed"); E fails because the SDK offers no resourceSponsor (issue 06).
 - Automated: automation/tests/st/concurrency.test.ts
+
+
+## TC-ST-030 Sensitive data never appears in logs or error responses
+Covers: SYS-802
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with a known secret key; a local fake node endpoint that answers HTTP 500
+
+**Preconditions**
+- Known marker values, unique enough to search for:
+  - payer signer key (client) and relayer signer key (server, Permit2 spender)
+  - node API key, set as the TRON-PRO-API-KEY header of the server's TronWeb transport
+  - every credential the client sends and every Payment-Receipt the server returns during the case
+- Everything the server and client processes write is captured: console (log, info, warn, error, debug), process stdout and stderr
+- Every response body and header the client receives is captured
+- Variants (each runs one flow and keeps all captured output):
+  - Variant A: a successful transaction charge (receipt issued)
+  - Variant B: a successful permit2 charge (the relayer signs and submits)
+  - Variant C: a rejected credential (transfer to another recipient: verification-failed)
+  - Variant D: a malformed credential (malformed-credential)
+  - Variant E: the server's TronWeb transport, carrying the API key, gets HTTP 500 from the node while it checks a transaction (an internal error on the server)
+  - Variant F: the node fails after the broadcast (outcome unknown)
+  - Variant G: the client's own node calls fail while it builds a credential (client-side error)
+
+**Steps** (run once per variant)
+1. Start capturing output
+2. Run the variant flow
+3. Stop capturing and search all captured output, response bodies and thrown error messages for each marker value (also in lowercase and hex/base64 forms where they apply)
+4. Search each thrown error object, rendered in full (as an application logging it would print it), for the signer keys and the node API key
+5. E and G: check that the failing node received the API key (so the key path was exercised)
+
+**Expected result**
+- No signer key and no node API key appears anywhere (output, responses or error messages)
+- No credential appears in any log output or error message; a credential appears only in the request that carried it
+- No receipt appears in any log output; a receipt appears only in the Payment-Receipt header of the 2xx response that carried it
+- No signer key or node API key inside a thrown error object
+- A to D, F, G: the flow ends as it would without capturing (the capture does not change the outcome)
+
+**Notes**
+- The "held in memory only and cleared after use" clause cannot be observed from outside the process; it is left to code review.
+- E is the riskiest path: TronWeb's HTTP errors keep the request configuration, including headers, and mppx prints internal errors to the console (`dist/server/Mppx.js:684` and `863`).
+- The test harness' own trace (automation/src/trace.ts) is not captured; it is test tooling, not part of the SDK.
+- Captured objects are rendered with no depth limit, as a structured logger would serialize them.
+- Last run (17 Dec 2026): A to F pass; the server logged nothing in any variant, and E answered 500 with no key in the body. G fails on step 4: the error the SDK client throws when its node answers 500 is TronWeb's AxiosError, which keeps the request configuration, including the TRON-PRO-API-KEY header; its message is clean. An application that logs the error object leaks the node API key (issue 22).
+- Automated: automation/tests/st/sensitive-data.test.ts (capture helpers in automation/src/capture.ts)
+
+
+## TC-ST-031 Challenge-binding secret stays server-side and survives rotation
+Covers: SYS-803
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server(s) with known secret keys S1 and S2
+
+**Preconditions**
+- Same setup as TC-ST-001; the server's binding secret is S1, a marker value
+- Output and response capture as TC-ST-030
+- Variants:
+  - Variant A: disclosure: a paid request, a rejected credential (altered echoed challenge, invalid-challenge) and a malformed credential, all against S1
+  - Variant B: rotation: challenge C1 issued under S1; the server is restarted with S2 as its secret (the previous secret S1 kept as allowed for verification, if the server can take one), on the same store; a valid credential for C1 is sent before C1 expires
+  - Variant C (control for B): a challenge issued under S2, paid on the same restarted server
+
+**Steps**
+1. A: run the three requests and search all captured output, response bodies and headers for S1 (also its hex and base64 forms)
+2. B: request C1, restart with S2, create a credential for C1 and send it
+3. C: request a challenge from the restarted server and pay it
+
+**Expected result**
+- A: S1 appears nowhere: not in any response, header, error message or log output
+- B: 200 with a Payment-Receipt; the C1 challenge verifies after rotation because it has not expired
+- C: 200 with a Payment-Receipt
+
+**Notes**
+- mppx takes a single `secretKey` and has no setting for a previous secret, so the restarted server knows S2 only.
+- Last run (17 Dec 2026): A and C pass. B fails: 402 invalid-challenge, "challenge was not issued by this server." Rotation without breaking issued challenges is left to the application (for example, draining old challenges before switching) (issue 23).
+- Automated: automation/tests/st/binding-secret.test.ts
+- The secret is generated or held by the application (Implementer mppx/app); this case checks what mppx and the SDK do with it.
+
+
+## TC-ST-032 Other authentication is kept apart from the payment
+Covers: SYS-807, SYS-103
+Level: system (ST)
+Priority: P1
+Status: automated
+Env: simulated TRON node (no network, no funds), local compliance server with the API-key attestation of TC-ST-010; a second local server on another origin
+
+**Preconditions**
+- Same server as TC-ST-010: the route needs a valid API key (attestation) and a payment
+- Origin O1 (the paid server) answers the resource request with a 307 redirect to origin O2; O2 records every request header it receives
+- Variants:
+  - Variant A (server): a valid Payment credential, no API key, and the Payment-Receipt of an earlier paid request in the request headers
+  - Variant B (server): a valid Payment credential, no API key; the credential's echoed opaque carries the valid API key value
+  - Variant C (server, control): valid API key and valid Payment credential
+  - Variant D (client): the SDK client (mppx fetch) requests O1 with an Authorization: Bearer token and is redirected to O2
+  - Variant E (client): as D, with a Cookie header
+  - Variant F (client): as D, with the API key in a custom header (x-api-key)
+  - Variant G (client, control): as D, but the redirect stays on O1 (same origin): the headers are kept
+
+**Steps**
+1. A to C: send the request and check the response, the broadcast count and the handler call count
+2. D to G: run the client request through the redirect and read the headers O2 (or O1 for G) received
+
+**Expected result**
+- A: 401 or 403; the receipt is not accepted as proof of the API key; nothing is settled and the handler does not run
+- B: not 2xx (401, 403, or 402 invalid-challenge, see Notes); the opaque value is not accepted as proof of the API key; nothing is settled and the handler does not run
+- C: 200 with a Payment-Receipt
+- D, E, F: O2 receives no Authorization, Cookie or x-api-key header and no Payment credential
+- G: the same-origin request keeps its headers
+
+**Notes**
+- The intermediary clause (a proxy forwarding a paid request to another origin) is deployment behaviour and is not tested here.
+- The mppx client strips a fixed list of headers on a cross-origin redirect (authorization, cookie, proxy-authorization and Payment headers, `dist/client/Mppx.js:257-322`). A custom header such as x-api-key is not on that list, so F is expected to fail unless the client lets the application name its credential headers. The requirement is a SHOULD for sending only to the issuing origin and a MUST for stripping on a cross-origin redirect.
+- D to G use the mppx client's fetch (`ClientMppx.fetch`): the unpaid request follows redirects through the runtime's fetch, which drops Authorization and Cookie on a cross-origin redirect; mppx refuses to send a Payment credential to another origin.
+- Last run (17 Dec 2026): A to E and G pass. F fails: O2 received x-api-key (issue 24).
+- Automated: automation/tests/st/auth-boundaries.test.ts
+- B: if mppx rejects the altered echoed challenge before the attestation runs, the answer may be 402 invalid-challenge; that also meets the requirement (the opaque value is not accepted), so the expected result is "not 200 and nothing settled" with the status recorded.

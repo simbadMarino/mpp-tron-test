@@ -63,6 +63,15 @@ Issue 20 is in the SDK; issue 21 is in mppx. The other failures of that run are 
 | 20 | [A challenge that already paid is reported as `verification-failed` instead of `invalid-challenge`](20-consumed-challenge-verification-failed.md) | SYS-703 (SYS-701) | TC-ST-027 B, C |
 | 21 | [Failed request attestation is answered with plain text instead of Problem Details](21-attestation-errors-not-problem-details.md) | SYS-602 | TC-ST-026 B, C |
 
+Issues 22 to 24 come from TC-ST-030 to TC-ST-032 (`npm run tc -- "TC-ST-03[0-2]"`, no network, no funds).
+Issue 22 is in the SDK; issues 23 and 24 are in mppx.
+
+| # | Issue | Requirements not met | Test cases |
+|---|---|---|---|
+| 22 | [Node API key is carried inside the errors the SDK throws when a node call fails](22-node-api-key-in-thrown-errors.md) | SYS-802 | TC-ST-030 G |
+| 23 | [The challenge-binding secret cannot be rotated without rejecting challenges already issued](23-no-binding-secret-rotation.md) | SYS-803 | TC-ST-031 B |
+| 24 | [Client forwards a custom authentication header on a cross-origin redirect](24-custom-auth-header-forwarded-cross-origin.md) | SYS-807 | TC-ST-032 F |
+
 **Not reported:** TC-ST-010 variant A gets 403 instead of 401 when the API key is missing (SYS-103 SHOULD).
 mppx maps an "absent" attestation to 403; this may be a reasonable reading for an attestation that is
 required rather than failed, and is left for discussion.

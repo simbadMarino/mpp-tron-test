@@ -385,7 +385,7 @@ def main():
               "| Requirement | Title | Release | Level | Role | Verification | TRON | Req status | Prio | Covered by | Automated by | Last result |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in reqs.values():
-            by = "<br>".join(cover[r["id"]]) or "**GAP**"
+            by = "<br>".join(cover[r["id"]]) or ("n/a" if r["status"].lower().startswith("n/a") else "**GAP**")
             ab = "<br>".join(auto_cover[r["id"]]) or "-"
             rel = (r.get("release") or "-") + (f" (pending {pending_decision(r)})" if pending_decision(r) else "")
             md.append(f"| {r['id']} | {r['title']} | {rel} | {r['level'] or '-'} | {r['role'] or '-'} | "
