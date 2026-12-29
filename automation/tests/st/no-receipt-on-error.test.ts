@@ -114,7 +114,8 @@ const cases: Case[] = [
     return { ...t, response: await get(t.server.resourceUrl, { authorization: credential }) }
   } },
   { id: 'M', label: 'before the broadcast: the node fails while the server checks its configuration', run: async () => {
-    const t = await setup({}, sim => ({ ...sim.transport, checkNetwork: async () => { throw new Error('simulated node outage') } }))
+    // skipReady: otherwise the failed startup check stops the server before it can answer a request.
+    const t = await setup({ skipReady: true }, sim => ({ ...sim.transport, checkNetwork: async () => { throw new Error('simulated node outage') } }))
     return { ...t, response: await get(t.server.resourceUrl) }
   } },
 ]

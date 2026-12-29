@@ -33,7 +33,7 @@ Env: simulated TRON node (no network, no funds), local compliance server
 
 **Notes**
 - Offline counterpart of TC-SIT-014; on-chain balance changes are checked there, not here.
-- SYS-506: B checks the default (first successful block) and the SHOULD that the server assumes no fixed confirmation latency; C checks the configurable solidified option (D9). The SDK under test (7de840ab) reads the full-node endpoint by default and the solidity endpoint when solidified is set (src/tronweb/Transport.ts line 207), with a 60-second default timeout, so a 5-second delay stays inside it.
+- SYS-506: B checks the default (first successful block) and the SHOULD that the server assumes no fixed confirmation latency; C checks the configurable solidified option (D9). The SDK under test (7de840a) reads the full-node endpoint by default and the solidity endpoint when solidified is set (src/tronweb/Transport.ts line 207), with a 60-second default timeout, so a 5-second delay stays inside it.
 - Automated: automation/tests/st/charge-transaction.test.ts
 
 
@@ -911,7 +911,7 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
 
 **Notes**
 - One test case for all of SYS-512: every variant checks that a retry never starts a second payment, and the controls (B, C) show that the client still pays when it should.
-- A and E use an externalId because the SDK under test (7de840ab) links retries of one operation by externalId or an application order ID (client paymentStore); without one, every new challenge is a new operation. C runs without one so that the fresh challenge is a new operation.
+- A and E use an externalId because the SDK under test (7de840a) links retries of one operation by externalId or an application order ID (client paymentStore); without one, every new challenge is a new operation. C runs without one so that the fresh challenge is a new operation.
 - E checks the client side of SYS-127 (resubmit the same Payment credential under its original unexpired challenge after a 401). TC-ST-010 checks the server side.
 - F checks the MAY of SYS-512 (reuse a confirmed, unconsumed txID with matching terms) together with its MUST (no second transfer while the outcome is unknown).
 - From the SDK code (src/client/Charge.ts lines 71–74), E is expected to fail: the SDK client keeps the first credential for its challenge only and, for a new challenge of the same order, raises an outcome-unknown error instead of resending it.
@@ -941,7 +941,7 @@ Env: simulated TRON node (no network, no funds), local compliance server with a 
   - Variant J: 402 payment-expired: credential for a challenge that has expired (built as in TC-ST-028 A)
   - Variant K: 5xx after the broadcast: the simulated node fails every transaction-info query (RPC outage)
   - Variant L: 5xx or other non-2xx after the broadcast: the transaction is never included and the confirmation timeout passes
-  - Variant M: 5xx before the broadcast: the node fails while the server checks its configuration on the first paid request
+  - Variant M: 5xx before the broadcast: the node fails while the server checks its configuration, and the application started serving without awaiting the SDK's `ready` promise
   - Variant N (control): a valid credential gets 200 with a Payment-Receipt
 
 **Steps** (run once per variant)

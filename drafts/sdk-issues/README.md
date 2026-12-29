@@ -1,5 +1,8 @@
 # SDK issue reports
 
+New reports start from [_template.md](_template.md). Each one names the exact SDK version and commit it was
+seen on (**SDK under test**). Reports 01 to 24 predate this rule; they were written against `7de840a`.
+
 ## SIT run 2026-12-10
 
 These issue reports come from the SIT/ST run `automation/reports/trace/run_2026-12-10T13-53-12-559Z.html`.
@@ -12,7 +15,7 @@ Each report covers one root cause. A test case appears in several reports when m
 
 | # | Issue | Requirements not met | Test cases |
 |---|---|---|---|
-| 01 | [Server configuration is checked on the first request, not at creation](01-config-not-validated-at-creation.md) | SYS-006, SYS-008, SYS-202 | TC-SIT-004 A/B, TC-SIT-009 |
+| 01 | [Server configuration is checked on the first request, not at creation](01-config-not-validated-at-creation.md) Fixed, verified on 5c08a03 | SYS-006, SYS-008, SYS-202 | TC-SIT-004 A/B, TC-SIT-009 (now pass) |
 | 02 | [Receipt `reference` carries a `0x` prefix](02-receipt-reference-0x-prefix.md) | SYS-601 | TC-SIT-007, 013, 019, 021, 022 A, 024 B, TC-ST-002 |
 | 03 | [Client hash credential carries a `0x` prefix](03-hash-credential-0x-prefix.md) | SYS-312 | TC-SIT-019 |
 | 04 | [Client and server transfer simulation reject TRON USDT, whose `transfer` returns false](04-transfer-simulation-false-return.md) | SYS-505, SYS-511, SYS-310, SYS-501 | TC-SIT-014, 010, 016 A, 023 C/E/G, 025; TC-ST-004 C |
@@ -75,3 +78,11 @@ Issue 22 is in the SDK; issues 23 and 24 are in mppx.
 **Not reported:** TC-ST-010 variant A gets 403 instead of 401 when the API key is missing (SYS-103 SHOULD).
 mppx maps an "absent" attestation to 403; this may be a reasonable reading for an attestation that is
 required rather than failed, and is left for discussion.
+
+## ST run 2026-12-21 (offline)
+
+SDK under test: `aziz1975/tron-mpp-sdk@5c08a03874e513ee54db692d71d1282a0ac7a9eb`. Issue 25 is in the SDK.
+
+| # | Issue | Requirements not met | Test cases |
+|---|---|---|---|
+| 25 | [A failed configuration check is answered with plain JSON instead of Problem Details](25-config-failure-not-problem-details.md) | SYS-602, SYS-701 (SHOULD) | TC-ST-026 M |

@@ -1,7 +1,7 @@
 {
   "kind": "git",
   "repo": "aziz1975/tron-mpp-sdk",
-  "ref": "7de840ab2d46fd9a12db48450ac4c31db53627c1",
+  "ref": "5c08a03874e513ee54db692d71d1282a0ac7a9eb",
   "buildEnv": {
     "TRON_SESSION_ESCROW_ADDRESS_NILE": "TDt4Dwx56E2wqQUgSXonQrwebxNiXPvT8F",
     "TRON_SESSION_ESCROW_ADDRESS_MAINNET": "",

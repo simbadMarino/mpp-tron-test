@@ -864,7 +864,7 @@ Env: Nile testnet + TRC-20 test token (SIT); fault proxy between the server and 
 
 **Notes**
 - D8 (resolved 17 Dec 2026): a duplicate-transaction answer is rejected like any other refused broadcast. F's step 5 is the client's way out, so it also checks that the transaction ID stays unconsumed.
-- The SDK under test (7de840ab) treats DUP_TRANSACTION_ERROR as an unknown outcome (src/tronweb/Transport.ts lines 152 and 201) and keeps the reservation, so F is expected to fail.
+- The SDK under test (7de840a) treats DUP_TRANSACTION_ERROR as an unknown outcome (src/tronweb/Transport.ts lines 152 and 201) and keeps the reservation, so F is expected to fail.
 - Faults that only the proxy can produce (A, B, C) change no on-chain state: the proxy only changes what the server reads or when the broadcast leaves. The refusal itself always comes from Nile.
 - C's hold is about 20 seconds after signing, inside TronWeb's 30-second HTTP timeout, so the server sees the node's answer and not a timeout.
 - SYS-701 and SYS-705 map a refused broadcast to verification-failed; SYS-710 requires the reservation to be released after a definitive failure before payment, which step 5 checks.

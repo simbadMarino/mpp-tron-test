@@ -12,14 +12,14 @@ Priority (on each manual test case): P1 = R1 MUST happy paths and core rejection
 
 | Priority | Test cases | Automated | Pass | Fail | Skip | Not run |
 |---|---|---|---|---|---|---|
-| P1 | 52 | 52 | 20 | 30 | 2 | 0 |
-| P2 | 5 | 5 | 0 | 5 | 0 | 0 |
+| P1 | 52 | 52 | 42 | 9 | 1 | 0 |
+| P2 | 5 | 5 | 1 | 4 | 0 | 0 |
 
 ## Status by release (active requirements)
 
 | Release | Requirements | Covered | Covered by P1 | Automated | Pass | Fail | Skip / not run |
 |---|---|---|---|---|---|---|---|
-| R1 | 102 | 74 | 69 | 74 | 14 | 60 | 0 |
+| R1 | 102 | 74 | 69 | 74 | 49 | 25 | 0 |
 | R2 | 95 | 1 | 0 | 1 | 0 | 1 | 0 |
 | R3 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
 
@@ -46,41 +46,19 @@ Priority (on each manual test case): P1 = R1 MUST happy paths and core rejection
 
 **P1 test cases not automated:** 0
 
-**P1 test cases failing:** 30
-- TC-SIT-004 Server refuses to start for unsupported or mismatched network
-- TC-SIT-007 Request flow completes (Nile permit2 approved)
-- TC-SIT-009 Only TRC-20 tokens as supported currency
-- TC-SIT-010 Splits challenge rejects transaction credential
-- TC-SIT-012 Splits challenge rejects hash credential
-- TC-SIT-013 Splits challenge settles with permit2 credential
-- TC-SIT-014 Transaction credential settles without resource sponsorship
-- TC-SIT-019 Hash credential settles with a valid txID
-- TC-SIT-022 Client does not sign permit2 without allowance and balance (A fail, B pass, C pass)
-- TC-SIT-023 Transaction signatures must satisfy the account permission read from the network (A pass, B pass, C fail, D pass, E fail, F pass, G fail, H pass, I pass, J fail)
-- TC-SIT-025 Server rejects a broadcast the node refuses and consumes nothing (A fail, B fail, C fail, D skip, E fail, F fail)
-- TC-ST-002 Receipt content on a successful transaction charge
-- TC-ST-004 Transfer simulation does not evaluate the return value (A pass, B pass, C fail, D pass)
-- TC-ST-006 Server rejects a credential whose echoed challenge was changed (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H pass, I fail, J pass)
-- TC-ST-008 Client sends one credential, in the selected field only (A pass, B pass, C fail)
-- TC-ST-009 Server accepts a credential only from the selected field, once
+**P1 test cases failing:** 9
+- TC-SIT-023 Transaction signatures must satisfy the account permission read from the network (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H pass, I pass, J fail)
+- TC-SIT-025 Server rejects a broadcast the node refuses and consumes nothing (A pass, B pass, C pass, D pass, E pass, F fail)
+- TC-ST-006 Server rejects a credential whose echoed challenge was changed (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H fail, I pass, J pass)
 - TC-ST-010 Other authentication never consumes a payment (A fail, B pass)
-- TC-ST-011 Policy denial after settlement returns 403 without a receipt
-- TC-ST-013 Charge request carries the shared fields in the required format (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H fail, I pass)
-- TC-ST-018 Credential encoding and fields (A pass, B pass, C pass, D fail, E fail, F pass, G pass, H pass, I pass, J pass, K pass, L fail, M pass)
-- TC-ST-022 Common verification steps run in order before type-specific checks (A pass, B fail, C pass, D fail, E pass, F pass, G fail, H pass, I pass, J fail, K fail)
-- TC-ST-023 Transaction is checked for structure before broadcast (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H pass, I pass, J fail, K pass, L fail, M pass)
-- TC-ST-024 Permit2 credential is checked before submission (A pass, B pass, C pass, D pass, E fail, F pass, G pass, H pass, I pass, J pass, K pass, L fail, M pass, N pass, O pass, P pass, Q pass)
 - TC-ST-025 Client never pays twice for the same operation (A pass, B pass, C pass, D pass, E fail, F pass)
-- TC-ST-026 No Payment-Receipt on any non-2xx response (A fail, B fail, C fail, D fail, E pass, F pass, G pass, H pass, I pass, J pass, K pass, L pass, M pass, N pass)
+- TC-ST-026 No Payment-Receipt on any non-2xx response (A pass, B fail, C fail, D pass, E pass, F pass, G pass, H pass, I pass, J pass, K pass, L pass, M fail, N pass)
 - TC-ST-027 Unknown or consumed challenge id is rejected as invalid-challenge (A pass, B fail, C fail, D pass)
 - TC-ST-029 Concurrent submissions settle at most one payment (A pass, B pass, C pass, D pass, E fail)
-- TC-ST-030 Sensitive data never appears in logs or error responses (A pass, B pass, C pass, D pass, E pass, F pass, G fail)
 - TC-ST-031 Challenge-binding secret stays server-side and survives rotation (A pass, B fail, C pass)
-- TC-ST-032 Other authentication is kept apart from the payment (A pass, B pass, C pass, D pass, E pass, F fail, G pass)
 
-**P1 test cases skipped or not run:** 2
+**P1 test cases skipped or not run:** 1
 - TC-SIT-008 Request flow completes (Mainnet permit2 approved) (skip)
-- TC-SIT-011 Splits challenge rejects authorization credential (skip)
 
 ## Requirements
 
@@ -93,19 +71,19 @@ Priority (on each manual test case): P1 = R1 MUST happy paths and core rejection
 | SYS-005 | Intent is "charge" or "session" | R1 | MUST | Both | ST | same | open | - | **GAP** | - | - |
 | SYS-006 | Server factory configuration | R1 | MUST (project) | Server | ST | new | open | P2 | TC-SIT-018 (TC-SIT-TRON-method.md) | TC-SIT-018 | fail |
 | SYS-007 | Client factory configuration | R1 | MUST (project) | Client | ST | new | open | - | **GAP** | - | - |
-| SYS-008 | Supported networks and endpoint consistency | R1 | MUST (project) | Both | ST/SIT | new | doc | P1 | TC-SIT-001 (TC-SIT-TRON-method.md)<br>TC-SIT-002 (TC-SIT-TRON-method.md)<br>TC-SIT-003 (TC-SIT-TRON-method.md)<br>TC-SIT-004 (TC-SIT-TRON-method.md) | TC-SIT-001<br>TC-SIT-002<br>TC-SIT-003<br>TC-SIT-004 | fail |
+| SYS-008 | Supported networks and endpoint consistency | R1 | MUST (project) | Both | ST/SIT | new | doc | P1 | TC-SIT-001 (TC-SIT-TRON-method.md)<br>TC-SIT-002 (TC-SIT-TRON-method.md)<br>TC-SIT-003 (TC-SIT-TRON-method.md)<br>TC-SIT-004 (TC-SIT-TRON-method.md) | TC-SIT-001<br>TC-SIT-002<br>TC-SIT-003<br>TC-SIT-004 | pass |
 | SYS-009 | Exact amount arithmetic | R1 | MUST (project) | Both | ST | new | open | - | **GAP** | - | - |
 | SYS-010 | No secrets in challenge fields | R1 | MUST (project) | Server | ST | new | open | - | **GAP** | - | - |
 | SYS-011 | Request construction is deterministic | R1 | MUST (project) | Server | ST | new | open | - | **GAP** | - | - |
 | SYS-012 | Verification and settlement fail closed | R1 | MUST (project) | Server | ST | new | open | - | **GAP** | - | - |
 | SYS-013 | Client cleanup | R1 | SHOULD (project) | Client | ST | new | open | - | **GAP** | - | - |
-| SYS-014 | Permit2 deployments per network | R1 | MUST (project) | SDK | ST/SIT | new | open | P1 | TC-SIT-002 (TC-SIT-TRON-method.md)<br>TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md) | TC-SIT-002<br>TC-SIT-007<br>TC-SIT-008 | fail |
+| SYS-014 | Permit2 deployments per network | R1 | MUST (project) | SDK | ST/SIT | new | open | P1 | TC-SIT-002 (TC-SIT-TRON-method.md)<br>TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md) | TC-SIT-002<br>TC-SIT-007<br>TC-SIT-008 | pass |
 | SYS-101 | Unpaid request -> 402 with fresh challenge | R1 | MUST | Server | ST/SIT | same | doc | P1 | TC-SIT-005 (TC-SIT-TRON-method.md) | TC-SIT-005 | pass |
 | SYS-102 | When to return 402 (and when not) | R1 | SHOULD | Server | ST | same | doc | P1 | TC-SIT-005 (TC-SIT-TRON-method.md)<br>TC-ST-010 (TC-ST-TRON-method.md) | TC-SIT-005<br>TC-ST-010 | fail |
 | SYS-103 | Authenticate before issuing a challenge or processing a payment | R1 | MUST/SHOULD | Server | ST | same | open | P1 | TC-ST-010 (TC-ST-TRON-method.md)<br>TC-ST-032 (TC-ST-TRON-method.md) | TC-ST-010<br>TC-ST-032 | fail |
 | SYS-104 | Challenge syntax and required parameters | R1 | MUST | Both | ST | same | open | P1 | TC-SIT-005 (TC-SIT-TRON-method.md) | TC-SIT-005 | pass |
 | SYS-105 | request parameter encoding | R1 | MUST | Both | ST | same | open | P1 | TC-ST-005 (TC-ST-TRON-method.md) | TC-ST-005 | pass |
-| SYS-106 | expires parameter | R1 | SHOULD/MUST | Both | ST | same | open | P1 | TC-ST-013 (TC-ST-TRON-method.md)<br>TC-ST-021 (TC-ST-TRON-method.md) | TC-ST-013<br>TC-ST-021 | fail |
+| SYS-106 | expires parameter | R1 | SHOULD/MUST | Both | ST | same | open | P1 | TC-ST-013 (TC-ST-TRON-method.md)<br>TC-ST-021 (TC-ST-TRON-method.md) | TC-ST-013<br>TC-ST-021 | pass |
 | SYS-107 | digest parameter and verification | R1 | SHOULD/MUST | Both | ST | same | open | - | **GAP** | - | - |
 | SYS-108 | opaque parameter | R1 | MUST | Both | ST | same | open | P1 | TC-ST-005 (TC-ST-TRON-method.md)<br>TC-ST-007 (TC-ST-TRON-method.md) | TC-ST-005<br>TC-ST-007 | pass |
 | SYS-109 | description is display-only | R1 | MUST | Both | ST | same | open | P1 | TC-ST-005 (TC-ST-TRON-method.md)<br>TC-ST-006 (TC-ST-TRON-method.md) | TC-ST-005<br>TC-ST-006 | fail |
@@ -115,23 +93,23 @@ Priority (on each manual test case): P1 = R1 MUST happy paths and core rejection
 | SYS-113 | Multiple challenges | R1 | MAY/SHOULD/MUST | Both | ST | same | open | - | **GAP** | - | - |
 | SYS-114 | Accept-Payment request header | R1 | MAY | Client | ST | same | open | - | **GAP** | - | - |
 | SYS-115 | Accept-Payment server behavior | R1 | SHOULD/MUST/MAY | Server | ST | same | open | - | **GAP** | - | - |
-| SYS-116 | Client credential field selection | R1 | MUST | Client | ST | same | open | P1 | TC-ST-008 (TC-ST-TRON-method.md) | TC-ST-008 | fail |
-| SYS-117 | Server accepts credential only from the selected field | R1 | MUST | Server | ST | same | open | P1 | TC-ST-009 (TC-ST-TRON-method.md) | TC-ST-009 | fail |
-| SYS-118 | Single credential per request | R1 | MUST/SHOULD | Both | ST | same | open | P1 | TC-ST-008 (TC-ST-TRON-method.md)<br>TC-ST-009 (TC-ST-TRON-method.md) | TC-ST-008<br>TC-ST-009 | fail |
+| SYS-116 | Client credential field selection | R1 | MUST | Client | ST | same | open | P1 | TC-ST-008 (TC-ST-TRON-method.md) | TC-ST-008 | pass |
+| SYS-117 | Server accepts credential only from the selected field | R1 | MUST | Server | ST | same | open | P1 | TC-ST-009 (TC-ST-TRON-method.md) | TC-ST-009 | pass |
+| SYS-118 | Single credential per request | R1 | MUST/SHOULD | Both | ST | same | open | P1 | TC-ST-008 (TC-ST-TRON-method.md)<br>TC-ST-009 (TC-ST-TRON-method.md) | TC-ST-008<br>TC-ST-009 | pass |
 | SYS-119 | Size limits | R1 | SHOULD/MUST | Both | ST | same | open | - | **GAP** | - | - |
 | SYS-120 | No side effects for unpaid requests | R1 | MUST | Server | ST/SIT | same | open | P1 | TC-SIT-006 (TC-SIT-TRON-method.md) | TC-SIT-006 | pass |
 | SYS-121 | Idempotency-Key support | R1 | SHOULD | Both | ST/SIT | same | open | - | **GAP** | - | - |
-| SYS-122 | Valid payment but policy denial -> 403 | R1 | MUST/SHOULD | Server | ST | same | open | P1 | TC-ST-011 (TC-ST-TRON-method.md) | TC-ST-011 | fail |
+| SYS-122 | Valid payment but policy denial -> 403 | R1 | MUST/SHOULD | Server | ST | same | open | P1 | TC-ST-011 (TC-ST-TRON-method.md) | TC-ST-011 | pass |
 | SYS-123 | Character encoding and locale | R1 | SHOULD | Both | ST | same | open | - | **GAP** | - | - |
 | SYS-124 | Caching headers | R1 | MUST | Server | ST | same | open | P1 | TC-SIT-001 (TC-SIT-TRON-method.md)<br>TC-SIT-002 (TC-SIT-TRON-method.md)<br>TC-SIT-003 (TC-SIT-TRON-method.md) | TC-SIT-001<br>TC-SIT-002<br>TC-SIT-003 | pass |
 | SYS-125 | Retry-After | R1 | SHOULD | Server | ST | same | open | - | **GAP** | - | - |
-| SYS-126 | Request flow completes through the SDK | R1 | MUST (project) | Both | SIT | new | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md) | TC-SIT-007<br>TC-SIT-008 | fail |
+| SYS-126 | Request flow completes through the SDK | R1 | MUST (project) | Both | SIT | new | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md) | TC-SIT-007<br>TC-SIT-008 | pass |
 | SYS-127 | Other authentication on paid retries | R1 | MUST/SHOULD/MAY | Both | ST | same | open | P1 | TC-ST-010 (TC-ST-TRON-method.md)<br>TC-ST-025 (TC-ST-TRON-method.md) | TC-ST-010<br>TC-ST-025 | fail |
 | SYS-128 | Valid credential for a resource that no longer exists | R1 | MUST | Server | ST | same | open | P1 | TC-ST-012 (TC-ST-TRON-method.md) | TC-ST-012 | pass |
-| SYS-201 | Shared request fields | R1 | MUST | Both | ST | same | open | P1 | TC-ST-013 (TC-ST-TRON-method.md) | TC-ST-013 | fail |
-| SYS-202 | TRC-20 only | R1 | MUST/SHOULD | Server | ST/SIT | new | open | P1 | TC-SIT-009 (TC-SIT-TRON-method.md) | TC-SIT-009 | fail |
-| SYS-203 | Address format and comparison | R1 | MUST/SHOULD | Both | ST | review | open | P1 | TC-SIT-009 (TC-SIT-TRON-method.md)<br>TC-ST-017 (TC-ST-TRON-method.md) | TC-SIT-009<br>TC-ST-017 | fail |
-| SYS-204 | methodDetails and chainId | R1 | MUST | Both | ST | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md) | TC-SIT-007<br>TC-SIT-008 | fail |
+| SYS-201 | Shared request fields | R1 | MUST | Both | ST | same | open | P1 | TC-ST-013 (TC-ST-TRON-method.md) | TC-ST-013 | pass |
+| SYS-202 | TRC-20 only | R1 | MUST/SHOULD | Server | ST/SIT | new | open | P1 | TC-SIT-009 (TC-SIT-TRON-method.md) | TC-SIT-009 | pass |
+| SYS-203 | Address format and comparison | R1 | MUST/SHOULD | Both | ST | review | open | P1 | TC-SIT-009 (TC-SIT-TRON-method.md)<br>TC-ST-017 (TC-ST-TRON-method.md) | TC-SIT-009<br>TC-ST-017 | pass |
+| SYS-204 | methodDetails and chainId | R1 | MUST | Both | ST | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md) | TC-SIT-007<br>TC-SIT-008 | pass |
 | SYS-205 | Client rejects unsupported chainId | R1 | MUST | Client | ST | same | open | P1 | TC-ST-014 (TC-ST-TRON-method.md) | TC-ST-014 | pass |
 | SYS-206 | Default accepted credential types | R1 | MUST/SHOULD | Server | ST | same | open | P1 | TC-ST-015 (TC-ST-TRON-method.md) | TC-ST-015 | pass |
 | SYS-207 | Credential type preference order | R1 | SHOULD | Both | ST | adapt | open | - | **GAP** | - | - |
@@ -139,11 +117,11 @@ Priority (on each manual test case): P1 = R1 MUST happy paths and core rejection
 | SYS-209 | decimals is a display aid | R1 | MAY/MUST (project) | Both | ST | new | open | - | **GAP** | - | - |
 | SYS-210 | Splits sum strictly below amount | R1 | MUST | Both | ST | same | open | P1 | TC-ST-016 (TC-ST-TRON-method.md) | TC-ST-016 | pass |
 | SYS-211 | Splits count, memo and currency | R1 | MUST/SHOULD | Both | ST | same | open | P1 | TC-ST-017 (TC-ST-TRON-method.md) | TC-ST-017 | pass |
-| SYS-212 | Splits require permit2 | R1 | MUST | Server | ST/SIT | adapt | open | P1 | TC-SIT-010 (TC-SIT-TRON-method.md)<br>TC-SIT-011 (TC-SIT-TRON-method.md)<br>TC-SIT-012 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md) | TC-SIT-010<br>TC-SIT-011<br>TC-SIT-012<br>TC-SIT-013 | fail |
-| SYS-213 | Transfer ordering and primary remainder | R1 | MUST | Both | ST | same | open | P1 | TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-SIT-013<br>TC-ST-024 | fail |
+| SYS-212 | Splits require permit2 | R1 | MUST | Server | ST/SIT | adapt | open | P1 | TC-SIT-010 (TC-SIT-TRON-method.md)<br>TC-SIT-011 (TC-SIT-TRON-method.md)<br>TC-SIT-012 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md) | TC-SIT-010<br>TC-SIT-011<br>TC-SIT-012<br>TC-SIT-013 | pass |
+| SYS-213 | Transfer ordering and primary remainder | R1 | MUST | Both | ST | same | open | P1 | TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-SIT-013<br>TC-ST-024 | pass |
 | SYS-214 | Split transparency to the user | R1 | SHOULD | Client | ST | same | open | - | **GAP** | - | - |
 | SYS-215 | Resource sponsorship field | R1 (pending D19) | MUST (project) | Both | ST | new | open | P2 | TC-SIT-015 (TC-SIT-TRON-method.md)<br>TC-SIT-018 (TC-SIT-TRON-method.md) | TC-SIT-015<br>TC-SIT-018 | fail |
-| SYS-301 | Credential encoding and fields | R1 | MUST | Both | ST | same | open | P1 | TC-ST-018 (TC-ST-TRON-method.md) | TC-ST-018 | fail |
+| SYS-301 | Credential encoding and fields | R1 | MUST | Both | ST | same | open | P1 | TC-ST-018 (TC-ST-TRON-method.md) | TC-ST-018 | pass |
 | SYS-302 | Echoed challenge object | R1 | MUST | Client | ST | same | open | P1 | TC-ST-019 (TC-ST-TRON-method.md) | TC-ST-019 | pass |
 | SYS-303 | source identifies the payer | R1 | MUST/SHOULD | Both | ST | review | open | P1 | TC-ST-020 (TC-ST-TRON-method.md) | TC-ST-020 | pass |
 | SYS-304 | Client validates the challenge before paying | R1 | MUST | Client | ST | same | open | P1 | TC-ST-021 (TC-ST-TRON-method.md)<br>TC-ST-025 (TC-ST-TRON-method.md) | TC-ST-021<br>TC-ST-025 | fail |
@@ -151,52 +129,52 @@ Priority (on each manual test case): P1 = R1 MUST happy paths and core rejection
 | SYS-310 | Transaction payload | R1 | MUST | Client | ST/SIT | adapt | open | P1 | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-015 (TC-SIT-TRON-method.md)<br>TC-ST-001 (TC-ST-TRON-method.md)<br>TC-ST-004 (TC-ST-TRON-method.md) | TC-SIT-014<br>TC-SIT-015<br>TC-ST-001<br>TC-ST-004 | fail |
 | SYS-311 | Transaction validity and fees | R1 | MUST | Client | SIT | new | open | P1 | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-015 (TC-SIT-TRON-method.md) | TC-SIT-014<br>TC-SIT-015 | fail |
 | SYS-313 | Client sends an application-signed transaction | R2 | MUST (project) | Client | ST/SIT | new | n/a | - | n/a | - | - |
-| SYS-312 | Hash payload | R1 | MUST | Client | ST/SIT | adapt | open | P1 | TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md) | TC-SIT-019<br>TC-SIT-021 | fail |
-| SYS-320 | Permit2 payload fields and shape | R1 | MUST | Client | ST | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-ST-024 | fail |
-| SYS-321 | Permit2 witness and challengeHash | R1 | MUST | Both | ST | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-ST-024 | fail |
-| SYS-322 | Client checks its Permit2 allowance before signing | R1 | MUST (project) | Client | ST/SIT | new | open | P1 | TC-SIT-022 (TC-SIT-TRON-method.md) | TC-SIT-022 | fail |
+| SYS-312 | Hash payload | R1 | MUST | Client | ST/SIT | adapt | open | P1 | TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md) | TC-SIT-019<br>TC-SIT-021 | pass |
+| SYS-320 | Permit2 payload fields and shape | R1 | MUST | Client | ST | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-ST-024 | pass |
+| SYS-321 | Permit2 witness and challengeHash | R1 | MUST | Both | ST | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-ST-024 | pass |
+| SYS-322 | Client checks its Permit2 allowance before signing | R1 | MUST (project) | Client | ST/SIT | new | open | P1 | TC-SIT-022 (TC-SIT-TRON-method.md) | TC-SIT-022 | pass |
 | SYS-330 | Authorization payload | R3 | MUST/SHOULD | Client | ST | review | open | - | **GAP** | - | - |
-| SYS-401 | Common verification steps | R1 | MUST | Server | ST | same | open | P1 | TC-ST-022 (TC-ST-TRON-method.md) | TC-ST-022 | fail |
+| SYS-401 | Common verification steps | R1 | MUST | Server | ST | same | open | P1 | TC-ST-022 (TC-ST-TRON-method.md) | TC-ST-022 | pass |
 | SYS-402 | Transaction pre-broadcast verification | R1 | MUST | Server | ST/SIT | adapt | open | P1 | TC-SIT-016 (TC-SIT-TRON-method.md)<br>TC-SIT-017 (TC-SIT-TRON-method.md)<br>TC-SIT-023 (TC-SIT-TRON-method.md)<br>TC-ST-023 (TC-ST-TRON-method.md) | TC-SIT-016<br>TC-SIT-017<br>TC-SIT-023<br>TC-ST-023 | fail |
-| SYS-403 | Hash pre-verification | R1 | MUST | Server | ST | adapt | open | P1 | TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-020 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md) | TC-SIT-019<br>TC-SIT-020<br>TC-SIT-021 | fail |
-| SYS-404 | Permit2 pre-submit verification | R1 | MUST | Server | ST/SIT | adapt | open | P1 | TC-SIT-024 (TC-SIT-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-SIT-024<br>TC-ST-024 | fail |
+| SYS-403 | Hash pre-verification | R1 | MUST | Server | ST | adapt | open | P1 | TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-020 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md) | TC-SIT-019<br>TC-SIT-020<br>TC-SIT-021 | pass |
+| SYS-404 | Permit2 pre-submit verification | R1 | MUST | Server | ST/SIT | adapt | open | P1 | TC-SIT-024 (TC-SIT-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-SIT-024<br>TC-ST-024 | pass |
 | SYS-405 | Authorization pre-submit verification | R3 | MUST | Server | ST/SIT | review | open | - | **GAP** | - | - |
-| SYS-501 | Transaction charge flow | R1 | MUST | Both | SIT | adapt | open | P1 | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-ST-001 (TC-ST-TRON-method.md)<br>TC-ST-003 (TC-ST-TRON-method.md)<br>TC-ST-004 (TC-ST-TRON-method.md) | TC-SIT-014<br>TC-ST-001<br>TC-ST-003<br>TC-ST-004 | fail |
-| SYS-502 | Hash charge flow | R1 | MUST | Both | SIT | adapt | open | P1 | TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md) | TC-SIT-019<br>TC-SIT-021 | fail |
-| SYS-503 | On-chain success determination | R1 | MUST | Server | SIT | new | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-ST-003 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-SIT-014<br>TC-SIT-019<br>TC-ST-003 | fail |
+| SYS-501 | Transaction charge flow | R1 | MUST | Both | SIT | adapt | open | P1 | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-ST-001 (TC-ST-TRON-method.md)<br>TC-ST-003 (TC-ST-TRON-method.md)<br>TC-ST-004 (TC-ST-TRON-method.md) | TC-SIT-014<br>TC-ST-001<br>TC-ST-003<br>TC-ST-004 | pass |
+| SYS-502 | Hash charge flow | R1 | MUST | Both | SIT | adapt | open | P1 | TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md) | TC-SIT-019<br>TC-SIT-021 | pass |
+| SYS-503 | On-chain success determination | R1 | MUST | Server | SIT | new | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-ST-003 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-SIT-014<br>TC-SIT-019<br>TC-ST-003 | pass |
 | SYS-504 | Broadcast rejection handling | R1 | MUST | Server | SIT | new | open | P1 | TC-SIT-025 (TC-SIT-TRON-method.md) | TC-SIT-025 | fail |
-| SYS-505 | Transfer event matching | R1 | MUST | Both | SIT | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-ST-003 (TC-ST-TRON-method.md)<br>TC-ST-004 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-SIT-014<br>TC-SIT-019<br>TC-ST-003<br>TC-ST-004 | fail |
-| SYS-506 | Confirmation before receipt | R1 | MUST/SHOULD | Server | ST/SIT | review | open | P1 | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-ST-001 (TC-ST-TRON-method.md) | TC-SIT-014<br>TC-ST-001 | fail |
+| SYS-505 | Transfer event matching | R1 | MUST | Both | SIT | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-ST-003 (TC-ST-TRON-method.md)<br>TC-ST-004 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-SIT-014<br>TC-SIT-019<br>TC-ST-003<br>TC-ST-004 | pass |
+| SYS-506 | Confirmation before receipt | R1 | MUST/SHOULD | Server | ST/SIT | review | open | P1 | TC-SIT-014 (TC-SIT-TRON-method.md)<br>TC-ST-001 (TC-ST-TRON-method.md) | TC-SIT-014<br>TC-ST-001 | pass |
 | SYS-507 | Confirmation timeout | R2 | MUST (project) | Server | SIT | new | open | - | **GAP** | - | - |
-| SYS-508 | Permit2 charge flow | R1 | MUST | Both | SIT | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013 | fail |
+| SYS-508 | Permit2 charge flow | R1 | MUST | Both | SIT | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013 | pass |
 | SYS-509 | Authorization charge flow | R3 | MUST | Both | SIT | review | open | - | **GAP** | - | - |
 | SYS-510 | Server fee payer resources | R2 | MUST | Server | SIT | adapt | open | P2 | TC-SIT-017 (TC-SIT-TRON-method.md)<br>TC-SIT-018 (TC-SIT-TRON-method.md) | TC-SIT-017<br>TC-SIT-018 | fail |
 | SYS-511 | Simulate before server-paid submission | R1 | SHOULD | Server | SIT | adapt | open | P2 | TC-SIT-017 (TC-SIT-TRON-method.md) | TC-SIT-017 | fail |
 | SYS-512 | Client does not pay twice | R1 | MUST (project) | Client | ST | new | open | P1 | TC-ST-025 (TC-ST-TRON-method.md) | TC-ST-025 | fail |
 | SYS-513 | Node trust | R1 | SHOULD | Server | SIT | new | open | - | **GAP** | - | - |
-| SYS-514 | Permit2 typed-data compatibility on TRON | R1 | MUST (project) | Both | SIT | new | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013 | fail |
+| SYS-514 | Permit2 typed-data compatibility on TRON | R1 | MUST (project) | Both | SIT | new | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013 | pass |
 | SYS-515 | Sponsored transaction charge flow | R1 (pending D19) | MUST (project) | Both | SIT | new | open | P1 | TC-SIT-015 (TC-SIT-TRON-method.md)<br>TC-SIT-016 (TC-SIT-TRON-method.md)<br>TC-SIT-017 (TC-SIT-TRON-method.md)<br>TC-SIT-023 (TC-SIT-TRON-method.md) | TC-SIT-015<br>TC-SIT-016<br>TC-SIT-017<br>TC-SIT-023 | fail |
 | SYS-516 | Delegation bounded and always reclaimed | R1 (pending D19) | MUST (project) | Server | SIT | new | open | P2 | TC-SIT-015 (TC-SIT-TRON-method.md)<br>TC-SIT-017 (TC-SIT-TRON-method.md) | TC-SIT-015<br>TC-SIT-017 | fail |
 | SYS-517 | Optional account activation | R1 (pending D19) | MUST (project) | Server | ST/SIT | new | open | P2 | TC-SIT-016 (TC-SIT-TRON-method.md)<br>TC-SIT-017 (TC-SIT-TRON-method.md)<br>TC-SIT-018 (TC-SIT-TRON-method.md) | TC-SIT-016<br>TC-SIT-017<br>TC-SIT-018 | fail |
 | SYS-518 | Sponsorship abuse limits | R1 (pending D19) | MUST/SHOULD (project) | Server | ST/SIT | new | open | - | **GAP** | - | - |
-| SYS-601 | Payment-Receipt on success | R1 | MUST | Server | ST/SIT | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md)<br>TC-ST-002 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-SIT-019<br>TC-SIT-021<br>TC-ST-002 | fail |
+| SYS-601 | Payment-Receipt on success | R1 | MUST | Server | ST/SIT | adapt | open | P1 | TC-SIT-007 (TC-SIT-TRON-method.md)<br>TC-SIT-008 (TC-SIT-TRON-method.md)<br>TC-SIT-013 (TC-SIT-TRON-method.md)<br>TC-SIT-019 (TC-SIT-TRON-method.md)<br>TC-SIT-021 (TC-SIT-TRON-method.md)<br>TC-ST-002 (TC-ST-TRON-method.md) | TC-SIT-007<br>TC-SIT-008<br>TC-SIT-013<br>TC-SIT-019<br>TC-SIT-021<br>TC-ST-002 | pass |
 | SYS-602 | No receipt on error responses | R1 | MUST | Server | ST | same | open | P1 | TC-ST-026 (TC-ST-TRON-method.md) | TC-ST-026 | fail |
 | SYS-701 | Problem Details on rejection | R1 | MUST/SHOULD | Server | ST | same | open | P1 | TC-SIT-010 (TC-SIT-TRON-method.md)<br>TC-SIT-011 (TC-SIT-TRON-method.md)<br>TC-SIT-012 (TC-SIT-TRON-method.md)<br>TC-SIT-016 (TC-SIT-TRON-method.md)<br>TC-SIT-020 (TC-SIT-TRON-method.md)<br>TC-SIT-023 (TC-SIT-TRON-method.md)<br>TC-SIT-024 (TC-SIT-TRON-method.md)<br>TC-ST-015 (TC-ST-TRON-method.md)<br>TC-ST-022 (TC-ST-TRON-method.md)<br>TC-ST-023 (TC-ST-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md)<br>TC-ST-027 (TC-ST-TRON-method.md)<br>TC-ST-028 (TC-ST-TRON-method.md) | TC-SIT-010<br>TC-SIT-011<br>TC-SIT-012<br>TC-SIT-016<br>TC-SIT-020<br>TC-SIT-023<br>TC-SIT-024<br>TC-ST-015<br>TC-ST-022<br>TC-ST-023<br>TC-ST-024<br>TC-ST-027<br>TC-ST-028 | fail |
-| SYS-702 | Malformed credential -> malformed-credential | R1 | MUST | Server | ST | same | open | P1 | TC-ST-018 (TC-ST-TRON-method.md) | TC-ST-018 | fail |
+| SYS-702 | Malformed credential -> malformed-credential | R1 | MUST | Server | ST | same | open | P1 | TC-ST-018 (TC-ST-TRON-method.md) | TC-ST-018 | pass |
 | SYS-703 | Unknown or used challenge id -> invalid-challenge | R1 | MUST | Server | ST | same | open | P1 | TC-ST-006 (TC-ST-TRON-method.md)<br>TC-ST-027 (TC-ST-TRON-method.md) | TC-ST-006<br>TC-ST-027 | fail |
-| SYS-704 | Expired challenge -> payment-expired | R1 | MUST | Server | ST | same | open | P1 | TC-ST-024 (TC-ST-TRON-method.md)<br>TC-ST-028 (TC-ST-TRON-method.md) | TC-ST-024<br>TC-ST-028 | fail |
+| SYS-704 | Expired challenge -> payment-expired | R1 | MUST | Server | ST | same | open | P1 | TC-ST-024 (TC-ST-TRON-method.md)<br>TC-ST-028 (TC-ST-TRON-method.md) | TC-ST-024<br>TC-ST-028 | pass |
 | SYS-705 | Failed verification -> verification-failed | R1 | MUST | Server | ST/SIT | same | open | P1 | TC-SIT-025 (TC-SIT-TRON-method.md) | TC-SIT-025 | fail |
 | SYS-710 | Replay protection | R1 | MUST | Server | ST/SIT | adapt | open | P1 | TC-SIT-020 (TC-SIT-TRON-method.md)<br>TC-SIT-025 (TC-SIT-TRON-method.md)<br>TC-ST-022 (TC-ST-TRON-method.md)<br>TC-ST-029 (TC-ST-TRON-method.md) | TC-SIT-020<br>TC-SIT-025<br>TC-ST-022<br>TC-ST-029 | fail |
 | SYS-711 | Consumed set durability | R1 | SHOULD (project) | Server | ST | new | open | - | **GAP** | - | - |
 | SYS-712 | Concurrent credential use | R1 | MUST/SHOULD | Server | ST | same | open | P1 | TC-ST-029 (TC-ST-TRON-method.md) | TC-ST-029 | fail |
-| SYS-713 | Permit2 nonce conflicts and contract address | R1 | MUST/SHOULD | Both | ST/SIT | adapt | open | P1 | TC-ST-021 (TC-ST-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-ST-021<br>TC-ST-024 | fail |
+| SYS-713 | Permit2 nonce conflicts and contract address | R1 | MUST/SHOULD | Both | ST/SIT | adapt | open | P1 | TC-ST-021 (TC-ST-TRON-method.md)<br>TC-ST-024 (TC-ST-TRON-method.md) | TC-ST-021<br>TC-ST-024 | pass |
 | SYS-801 | TLS required | R1 | MUST/SHOULD | Both | SIT | same | n/a (app: TLS is set up by the application or deployment, not by the SDK) | - | n/a | - | - |
-| SYS-802 | Sensitive data handling | R1 | MUST/SHOULD | Both | ST/SIT | same | open | P1 | TC-ST-030 (TC-ST-TRON-method.md) | TC-ST-030 | fail |
+| SYS-802 | Sensitive data handling | R1 | MUST/SHOULD | Both | ST/SIT | same | open | P1 | TC-ST-030 (TC-ST-TRON-method.md) | TC-ST-030 | pass |
 | SYS-803 | Challenge-binding secret management | R1 | MUST/SHOULD | Server | ST | same | open | P1 | TC-ST-031 (TC-ST-TRON-method.md) | TC-ST-031 | fail |
 | SYS-804 | No account requirement | R1 | MUST/SHOULD | Server | SIT | same | n/a (app: the SDK asks for no account; registration is an application choice) | - | n/a | - | - |
 | SYS-805 | Intermediary handling of 402 | R1 | SHOULD/MUST | Both | SIT | same | open | - | **GAP** | - | - |
 | SYS-806 | Rate limiting | R1 | SHOULD | Server | SIT | same | open | - | **GAP** | - | - |
-| SYS-807 | Other authentication credentials and origin boundaries | R1 | MUST/SHOULD | Both | ST | same | open | P1 | TC-ST-032 (TC-ST-TRON-method.md) | TC-ST-032 | fail |
+| SYS-807 | Other authentication credentials and origin boundaries | R1 | MUST/SHOULD | Both | ST | same | open | P1 | TC-ST-032 (TC-ST-TRON-method.md) | TC-ST-032 | pass |
 | SYS-1001 | Session method definition and server factory | R2 | MUST (project) | Server | ST | new | open | - | **GAP** | - | - |
 | SYS-1002 | Session client factory | R2 | MUST (project) | Client | ST | new | open | - | **GAP** | - | - |
 | SYS-1003 | Escrow contract allowlist | R2 | MUST (project) | Both | ST | review | open | - | **GAP** | - | - |
@@ -297,60 +275,60 @@ Priority (on each manual test case): P1 = R1 MUST happy paths and core rejection
 
 | Test case | Title | Prio | Release | TC status | Automation | Last result | Run | Automated test |
 |---|---|---|---|---|---|---|---|---|
-| TC-SIT-001 | Server issues challenge for Supported networks (Nile) | P1 | R1 | draft | automated | pass | 2026-12-15 | automation/tests/sit/challenge-issuance.test.ts:32 |
-| TC-SIT-002 | Server issues challenge for Supported networks (Shasta) | P1 | R1 | draft | automated | pass | 2026-12-15 | automation/tests/sit/challenge-issuance.test.ts:37<br>automation/tests/sit/challenge-issuance.test.ts:45 |
-| TC-SIT-003 | Server issues challenges for Supported networks (Mainnet) | P1 | R1 | draft | automated | pass | 2026-12-15 | automation/tests/sit/challenge-issuance.test.ts:53 |
-| TC-SIT-004 | Server refuses to start for unsupported or mismatched network | P1 | R1 | draft | automated | fail | 2026-12-15 | automation/tests/sit/challenge-issuance.test.ts:60<br>automation/tests/sit/challenge-issuance.test.ts:66 |
-| TC-SIT-005 | Server response on unpaid request | P1 | R1 | draft | automated | pass | 2026-12-15 | automation/tests/sit/challenge-issuance.test.ts:75 |
-| TC-SIT-006 | Unpaid request has no side effects | P1 | R1 | draft | automated | pass | 2026-12-15 | automation/tests/sit/unpaid-side-effects.test.ts:17 |
-| TC-SIT-007 | Request flow completes (Nile permit2 approved) | P1 | R1 | draft | automated | fail | 2026-12-17 | automation/tests/sit/permit2.test.ts:15 |
-| TC-SIT-008 | Request flow completes (Mainnet permit2 approved) | P1 | R1 | draft | automated | skip | 2026-12-15 | automation/tests/sit/permit2.test.ts:22 |
-| TC-SIT-009 | Only TRC-20 tokens as supported currency | P1 | R1 | draft | automated | fail | 2026-12-15 | automation/tests/sit/currency.test.ts:17 |
-| TC-SIT-010 | Splits challenge rejects transaction credential | P1 | R1 | draft | automated | fail | 2026-12-15 | automation/tests/sit/splits.test.ts:37 |
-| TC-SIT-011 | Splits challenge rejects authorization credential | P1 | R1 | draft | automated | skip | 2026-12-15 | automation/tests/sit/splits.test.ts:59 |
-| TC-SIT-012 | Splits challenge rejects hash credential | P1 | R1 | draft | automated | fail | 2026-12-15 | automation/tests/sit/splits.test.ts:94 |
-| TC-SIT-013 | Splits challenge settles with permit2 credential | P1 | R1 | draft | automated | fail | 2026-12-17 | automation/tests/sit/splits.test.ts:115 |
-| TC-SIT-014 | Transaction credential settles without resource sponsorship | P1 | R1 | draft | automated | fail | 2026-12-17 | automation/tests/sit/transaction.test.ts:18 |
-| TC-SIT-015 | Transaction credential settles with resource sponsorship | P2 | R1 (pending D19) | draft | automated | fail | 2026-12-15 | automation/tests/sit/transaction.test.ts:83 |
-| TC-SIT-016 | Unactivated payer is rejected when activation is disabled | P2 | R1 (pending D19) | draft | automated | fail | 2026-12-15 | automation/tests/sit/activation.test.ts:34<br>automation/tests/sit/activation.test.ts:57 |
-| TC-SIT-017 | Server activates and sponsors an unactivated payer | P2 | R1 (pending D19) | draft | automated | fail | 2026-12-15 | automation/tests/sit/activation.test.ts:64 |
-| TC-SIT-018 | Activation never happens without sponsorship | P2 | R1 (pending D19) | draft | automated | fail | 2026-12-15 | automation/tests/sit/activation.test.ts:71<br>automation/tests/sit/activation.test.ts:79 |
-| TC-SIT-019 | Hash credential settles with a valid txID | P1 | R1 | draft | automated | fail | 2026-12-15 | automation/tests/sit/hash.test.ts:23 |
-| TC-SIT-020 | Hash credential rejected when txID already consumed | P1 | R1 | draft | automated | pass | 2026-12-15 | automation/tests/sit/hash.test.ts:66 |
-| TC-SIT-021 | Hash credential with 0x-prefixed uppercase txID is normalized | P2 | R1 | draft | automated | fail | 2026-12-15 | automation/tests/sit/hash.test.ts:104 |
-| TC-SIT-022 | Client does not sign permit2 without allowance and balance | P1 | R1 | draft | automated | fail (A fail, B pass, C pass) | 2026-12-15 | automation/tests/sit/permit2-allowance.test.ts:58<br>automation/tests/sit/permit2-allowance.test.ts:83<br>automation/tests/sit/permit2-allowance.test.ts:107 |
-| TC-SIT-023 | Transaction signatures must satisfy the account permission read from the network | P1 | R1 (pending D19) | automated | automated | fail (A pass, B pass, C fail, D pass, E fail, F pass, G fail, H pass, I pass, J fail) | 2026-12-16 | automation/tests/sit/transaction-permissions.test.ts:44<br>automation/tests/sit/transaction-permissions.test.ts:75 |
-| TC-SIT-024 | Permit2 is refused when the account no longer authorizes the key, or balance or allowance is short | P1 | R1 | automated | automated | pass (A pass, B skip, C pass, D pass, E pass, F pass) | 2026-12-16 | automation/tests/sit/permit2-permissions.test.ts:30 |
-| TC-SIT-025 | Server rejects a broadcast the node refuses and consumes nothing | P1 | R1 | automated | automated | fail (A fail, B fail, C fail, D skip, E fail, F fail) | 2026-12-17 | automation/tests/sit/broadcast-rejection.test.ts:104 |
-| TC-ST-001 | Transaction credential settles against a simulated node | P1 | R1 | draft | automated | pass | 2026-12-17 | automation/tests/st/charge-transaction.test.ts:31<br>automation/tests/st/charge-transaction.test.ts:151<br>automation/tests/st/charge-transaction.test.ts:161 |
-| TC-ST-002 | Receipt content on a successful transaction charge | P1 | R1 | draft | automated | fail | 2026-12-17 | automation/tests/st/charge-transaction.test.ts:47 |
-| TC-ST-003 | Settlement rejects a transaction that is not a successful transfer | P1 | R1 | draft | automated | pass | 2026-12-17 | automation/tests/st/charge-transaction.test.ts:58 |
-| TC-ST-004 | Transfer simulation does not evaluate the return value | P1 | R1 | draft | automated | fail (A pass, B pass, C fail, D pass) | 2026-12-17 | automation/tests/st/charge-transaction.test.ts:91 |
-| TC-ST-005 | Challenge encoding and binding | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/challenge-binding.test.ts:27<br>automation/tests/st/challenge-binding.test.ts:46<br>automation/tests/st/challenge-binding.test.ts:66 |
-| TC-ST-006 | Server rejects a credential whose echoed challenge was changed | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H pass, I fail, J pass) | 2026-12-17 | automation/tests/st/challenge-binding.test.ts:105 |
-| TC-ST-007 | Client echoes the challenge unchanged and ignores unknown fields | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/challenge-binding.test.ts:135 |
-| TC-ST-008 | Client sends one credential, in the selected field only | P1 | R1 | automated | automated | fail (A pass, B pass, C fail) | 2026-12-17 | automation/tests/st/credential-field.test.ts:30 |
-| TC-ST-009 | Server accepts a credential only from the selected field, once | P1 | R1 | automated | automated | fail | 2026-12-17 | automation/tests/st/credential-field.test.ts:66 |
-| TC-ST-010 | Other authentication never consumes a payment | P1 | R1 | automated | automated | fail (A fail, B pass) | 2026-12-17 | automation/tests/st/other-auth.test.ts:42<br>automation/tests/st/other-auth.test.ts:57 |
-| TC-ST-011 | Policy denial after settlement returns 403 without a receipt | P1 | R1 | automated | automated | fail | 2026-12-17 | automation/tests/st/other-auth.test.ts:79 |
-| TC-ST-012 | Valid credential for a removed resource returns 404/410 and stays unconsumed | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/removed-resource.test.ts:35 |
-| TC-ST-013 | Charge request carries the shared fields in the required format | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H fail, I pass) | 2026-12-17 | automation/tests/st/request-fields.test.ts:33<br>automation/tests/st/request-fields.test.ts:56<br>automation/tests/st/request-fields.test.ts:66 |
-| TC-ST-014 | Client rejects a challenge for a chainId it is not configured for | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/request-fields.test.ts:81<br>automation/tests/st/request-fields.test.ts:92 |
-| TC-ST-015 | Accepted credential types default and are enforced | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/credential-types.test.ts:20<br>automation/tests/st/credential-types.test.ts:46<br>automation/tests/st/credential-types.test.ts:74 |
-| TC-ST-016 | Splits total strictly below the amount | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/splits.test.ts:76<br>automation/tests/st/splits.test.ts:80<br>automation/tests/st/splits.test.ts:87 |
-| TC-ST-017 | Splits array, entries and memo follow the schema | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/splits.test.ts:110<br>automation/tests/st/splits.test.ts:114<br>automation/tests/st/splits.test.ts:121<br>automation/tests/st/splits.test.ts:127 |
-| TC-ST-018 | Credential encoding and fields | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D fail, E fail, F pass, G pass, H pass, I pass, J pass, K pass, L fail, M pass) | 2026-12-17 | automation/tests/st/credential-encoding.test.ts:36<br>automation/tests/st/credential-encoding.test.ts:85<br>automation/tests/st/credential-encoding.test.ts:97 |
-| TC-ST-019 | Client echoes the challenge object | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/challenge-echo.test.ts:38<br>automation/tests/st/challenge-echo.test.ts:47<br>automation/tests/st/challenge-echo.test.ts:56<br>automation/tests/st/challenge-echo.test.ts:67 |
-| TC-ST-020 | source identifies the payer | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/source.test.ts:41<br>automation/tests/st/source.test.ts:58<br>automation/tests/st/source.test.ts:77 |
-| TC-ST-021 | Client validates the challenge before paying | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/client-validation.test.ts:87<br>automation/tests/st/client-validation.test.ts:96<br>automation/tests/st/client-validation.test.ts:108 |
-| TC-ST-022 | Common verification steps run in order before type-specific checks | P1 | R1 | automated | automated | fail (A pass, B fail, C pass, D fail, E pass, F pass, G fail, H pass, I pass, J fail, K fail) | 2026-12-17 | automation/tests/st/verification-order.test.ts:86<br>automation/tests/st/verification-order.test.ts:102<br>automation/tests/st/verification-order.test.ts:117<br>automation/tests/st/verification-order.test.ts:137 |
-| TC-ST-023 | Transaction is checked for structure before broadcast | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H pass, I pass, J fail, K pass, L fail, M pass) | 2026-12-17 | automation/tests/st/transaction-structure.test.ts:60<br>automation/tests/st/transaction-structure.test.ts:73 |
-| TC-ST-024 | Permit2 credential is checked before submission | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E fail, F pass, G pass, H pass, I pass, J pass, K pass, L fail, M pass, N pass, O pass, P pass, Q pass) | 2026-12-17 | automation/tests/st/permit2-checks.test.ts:90<br>automation/tests/st/permit2-checks.test.ts:104<br>automation/tests/st/permit2-checks.test.ts:118<br>automation/tests/st/permit2-checks.test.ts:128 |
-| TC-ST-025 | Client never pays twice for the same operation | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E fail, F pass) | 2026-12-17 | automation/tests/st/no-double-pay.test.ts:76<br>automation/tests/st/no-double-pay.test.ts:91<br>automation/tests/st/no-double-pay.test.ts:106<br>automation/tests/st/no-double-pay.test.ts:122<br>automation/tests/st/no-double-pay.test.ts:141<br>automation/tests/st/no-double-pay.test.ts:163 |
-| TC-ST-026 | No Payment-Receipt on any non-2xx response | P1 | R1 | automated | automated | fail (A fail, B fail, C fail, D fail, E pass, F pass, G pass, H pass, I pass, J pass, K pass, L pass, M pass, N pass) | 2026-12-17 | automation/tests/st/no-receipt-on-error.test.ts:124<br>automation/tests/st/no-receipt-on-error.test.ts:142 |
-| TC-ST-027 | Unknown or consumed challenge id is rejected as invalid-challenge | P1 | R1 | automated | automated | fail (A pass, B fail, C fail, D pass) | 2026-12-17 | automation/tests/st/challenge-reuse.test.ts:37<br>automation/tests/st/challenge-reuse.test.ts:57 |
-| TC-ST-028 | Expired challenge is rejected as payment-expired, even with a valid payment | P1 | R1 | automated | automated | pass | 2026-12-17 | automation/tests/st/challenge-expiry.test.ts:65<br>automation/tests/st/challenge-expiry.test.ts:83 |
-| TC-ST-029 | Concurrent submissions settle at most one payment | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E fail) | 2026-12-17 | automation/tests/st/concurrency.test.ts:54<br>automation/tests/st/concurrency.test.ts:62<br>automation/tests/st/concurrency.test.ts:70<br>automation/tests/st/concurrency.test.ts:80<br>automation/tests/st/concurrency.test.ts:94 |
-| TC-ST-030 | Sensitive data never appears in logs or error responses | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E pass, F pass, G fail) | 2026-12-17 | automation/tests/st/sensitive-data.test.ts:114 |
-| TC-ST-031 | Challenge-binding secret stays server-side and survives rotation | P1 | R1 | automated | automated | fail (A pass, B fail, C pass) | 2026-12-17 | automation/tests/st/binding-secret.test.ts:29<br>automation/tests/st/binding-secret.test.ts:49<br>automation/tests/st/binding-secret.test.ts:64 |
-| TC-ST-032 | Other authentication is kept apart from the payment | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E pass, F fail, G pass) | 2026-12-17 | automation/tests/st/auth-boundaries.test.ts:49<br>automation/tests/st/auth-boundaries.test.ts:63<br>automation/tests/st/auth-boundaries.test.ts:78 |
+| TC-SIT-001 | Server issues challenge for Supported networks (Nile) | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/challenge-issuance.test.ts:32 |
+| TC-SIT-002 | Server issues challenge for Supported networks (Shasta) | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/challenge-issuance.test.ts:37<br>automation/tests/sit/challenge-issuance.test.ts:45 |
+| TC-SIT-003 | Server issues challenges for Supported networks (Mainnet) | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/challenge-issuance.test.ts:53 |
+| TC-SIT-004 | Server refuses to start for unsupported or mismatched network | P1 | R1 | draft | automated | pass | 2026-12-22 | automation/tests/sit/challenge-issuance.test.ts:60<br>automation/tests/sit/challenge-issuance.test.ts:66 |
+| TC-SIT-005 | Server response on unpaid request | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/challenge-issuance.test.ts:75 |
+| TC-SIT-006 | Unpaid request has no side effects | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/unpaid-side-effects.test.ts:17 |
+| TC-SIT-007 | Request flow completes (Nile permit2 approved) | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/permit2.test.ts:15 |
+| TC-SIT-008 | Request flow completes (Mainnet permit2 approved) | P1 | R1 | draft | automated | skip | 2026-12-18 | automation/tests/sit/permit2.test.ts:22 |
+| TC-SIT-009 | Only TRC-20 tokens as supported currency | P1 | R1 | draft | automated | pass | 2026-12-22 | automation/tests/sit/currency.test.ts:17 |
+| TC-SIT-010 | Splits challenge rejects transaction credential | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/splits.test.ts:37 |
+| TC-SIT-011 | Splits challenge rejects authorization credential | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/splits.test.ts:59 |
+| TC-SIT-012 | Splits challenge rejects hash credential | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/splits.test.ts:94 |
+| TC-SIT-013 | Splits challenge settles with permit2 credential | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/splits.test.ts:115 |
+| TC-SIT-014 | Transaction credential settles without resource sponsorship | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/transaction.test.ts:18 |
+| TC-SIT-015 | Transaction credential settles with resource sponsorship | P2 | R1 (pending D19) | draft | automated | fail | 2026-12-18 | automation/tests/sit/transaction.test.ts:83 |
+| TC-SIT-016 | Unactivated payer is rejected when activation is disabled | P2 | R1 (pending D19) | draft | automated | fail (A pass, B fail) | 2026-12-18 | automation/tests/sit/activation.test.ts:34<br>automation/tests/sit/activation.test.ts:57 |
+| TC-SIT-017 | Server activates and sponsors an unactivated payer | P2 | R1 (pending D19) | draft | automated | fail | 2026-12-18 | automation/tests/sit/activation.test.ts:64 |
+| TC-SIT-018 | Activation never happens without sponsorship | P2 | R1 (pending D19) | draft | automated | fail | 2026-12-18 | automation/tests/sit/activation.test.ts:71<br>automation/tests/sit/activation.test.ts:79 |
+| TC-SIT-019 | Hash credential settles with a valid txID | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/hash.test.ts:23 |
+| TC-SIT-020 | Hash credential rejected when txID already consumed | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/hash.test.ts:66 |
+| TC-SIT-021 | Hash credential with 0x-prefixed uppercase txID is normalized | P2 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/hash.test.ts:104 |
+| TC-SIT-022 | Client does not sign permit2 without allowance and balance | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/sit/permit2-allowance.test.ts:58<br>automation/tests/sit/permit2-allowance.test.ts:83<br>automation/tests/sit/permit2-allowance.test.ts:107 |
+| TC-SIT-023 | Transaction signatures must satisfy the account permission read from the network | P1 | R1 (pending D19) | automated | automated | fail (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H pass, I pass, J fail) | 2026-12-18 | automation/tests/sit/transaction-permissions.test.ts:44<br>automation/tests/sit/transaction-permissions.test.ts:75 |
+| TC-SIT-024 | Permit2 is refused when the account no longer authorizes the key, or balance or allowance is short | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/sit/permit2-permissions.test.ts:30 |
+| TC-SIT-025 | Server rejects a broadcast the node refuses and consumes nothing | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E pass, F fail) | 2026-12-18 | automation/tests/sit/broadcast-rejection.test.ts:104 |
+| TC-ST-001 | Transaction credential settles against a simulated node | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/st/charge-transaction.test.ts:31<br>automation/tests/st/charge-transaction.test.ts:151<br>automation/tests/st/charge-transaction.test.ts:161 |
+| TC-ST-002 | Receipt content on a successful transaction charge | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/st/charge-transaction.test.ts:47 |
+| TC-ST-003 | Settlement rejects a transaction that is not a successful transfer | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/st/charge-transaction.test.ts:58 |
+| TC-ST-004 | Transfer simulation does not evaluate the return value | P1 | R1 | draft | automated | pass | 2026-12-18 | automation/tests/st/charge-transaction.test.ts:91 |
+| TC-ST-005 | Challenge encoding and binding | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/challenge-binding.test.ts:27<br>automation/tests/st/challenge-binding.test.ts:46<br>automation/tests/st/challenge-binding.test.ts:66 |
+| TC-ST-006 | Server rejects a credential whose echoed challenge was changed | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E pass, F pass, G pass, H fail, I pass, J pass) | 2026-12-18 | automation/tests/st/challenge-binding.test.ts:105 |
+| TC-ST-007 | Client echoes the challenge unchanged and ignores unknown fields | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/challenge-binding.test.ts:135 |
+| TC-ST-008 | Client sends one credential, in the selected field only | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/credential-field.test.ts:30 |
+| TC-ST-009 | Server accepts a credential only from the selected field, once | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/credential-field.test.ts:66 |
+| TC-ST-010 | Other authentication never consumes a payment | P1 | R1 | automated | automated | fail (A fail, B pass) | 2026-12-18 | automation/tests/st/other-auth.test.ts:42<br>automation/tests/st/other-auth.test.ts:57 |
+| TC-ST-011 | Policy denial after settlement returns 403 without a receipt | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/other-auth.test.ts:79 |
+| TC-ST-012 | Valid credential for a removed resource returns 404/410 and stays unconsumed | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/removed-resource.test.ts:35 |
+| TC-ST-013 | Charge request carries the shared fields in the required format | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/request-fields.test.ts:33<br>automation/tests/st/request-fields.test.ts:56<br>automation/tests/st/request-fields.test.ts:66 |
+| TC-ST-014 | Client rejects a challenge for a chainId it is not configured for | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/request-fields.test.ts:81<br>automation/tests/st/request-fields.test.ts:92 |
+| TC-ST-015 | Accepted credential types default and are enforced | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/credential-types.test.ts:20<br>automation/tests/st/credential-types.test.ts:46<br>automation/tests/st/credential-types.test.ts:74 |
+| TC-ST-016 | Splits total strictly below the amount | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/splits.test.ts:76<br>automation/tests/st/splits.test.ts:80<br>automation/tests/st/splits.test.ts:87 |
+| TC-ST-017 | Splits array, entries and memo follow the schema | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/splits.test.ts:110<br>automation/tests/st/splits.test.ts:114<br>automation/tests/st/splits.test.ts:121<br>automation/tests/st/splits.test.ts:127 |
+| TC-ST-018 | Credential encoding and fields | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/credential-encoding.test.ts:36<br>automation/tests/st/credential-encoding.test.ts:85<br>automation/tests/st/credential-encoding.test.ts:97 |
+| TC-ST-019 | Client echoes the challenge object | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/challenge-echo.test.ts:38<br>automation/tests/st/challenge-echo.test.ts:47<br>automation/tests/st/challenge-echo.test.ts:56<br>automation/tests/st/challenge-echo.test.ts:67 |
+| TC-ST-020 | source identifies the payer | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/source.test.ts:41<br>automation/tests/st/source.test.ts:58<br>automation/tests/st/source.test.ts:77 |
+| TC-ST-021 | Client validates the challenge before paying | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/client-validation.test.ts:87<br>automation/tests/st/client-validation.test.ts:96<br>automation/tests/st/client-validation.test.ts:108 |
+| TC-ST-022 | Common verification steps run in order before type-specific checks | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/verification-order.test.ts:86<br>automation/tests/st/verification-order.test.ts:102<br>automation/tests/st/verification-order.test.ts:117<br>automation/tests/st/verification-order.test.ts:137 |
+| TC-ST-023 | Transaction is checked for structure before broadcast | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/transaction-structure.test.ts:60<br>automation/tests/st/transaction-structure.test.ts:73 |
+| TC-ST-024 | Permit2 credential is checked before submission | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/permit2-checks.test.ts:90<br>automation/tests/st/permit2-checks.test.ts:104<br>automation/tests/st/permit2-checks.test.ts:118<br>automation/tests/st/permit2-checks.test.ts:128 |
+| TC-ST-025 | Client never pays twice for the same operation | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E fail, F pass) | 2026-12-18 | automation/tests/st/no-double-pay.test.ts:76<br>automation/tests/st/no-double-pay.test.ts:91<br>automation/tests/st/no-double-pay.test.ts:106<br>automation/tests/st/no-double-pay.test.ts:122<br>automation/tests/st/no-double-pay.test.ts:141<br>automation/tests/st/no-double-pay.test.ts:163 |
+| TC-ST-026 | No Payment-Receipt on any non-2xx response | P1 | R1 | automated | automated | fail (A pass, B fail, C fail, D pass, E pass, F pass, G pass, H pass, I pass, J pass, K pass, L pass, M fail, N pass) | 2026-12-18 | automation/tests/st/no-receipt-on-error.test.ts:125<br>automation/tests/st/no-receipt-on-error.test.ts:143 |
+| TC-ST-027 | Unknown or consumed challenge id is rejected as invalid-challenge | P1 | R1 | automated | automated | fail (A pass, B fail, C fail, D pass) | 2026-12-18 | automation/tests/st/challenge-reuse.test.ts:37<br>automation/tests/st/challenge-reuse.test.ts:57 |
+| TC-ST-028 | Expired challenge is rejected as payment-expired, even with a valid payment | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/challenge-expiry.test.ts:65<br>automation/tests/st/challenge-expiry.test.ts:83 |
+| TC-ST-029 | Concurrent submissions settle at most one payment | P1 | R1 | automated | automated | fail (A pass, B pass, C pass, D pass, E fail) | 2026-12-18 | automation/tests/st/concurrency.test.ts:54<br>automation/tests/st/concurrency.test.ts:62<br>automation/tests/st/concurrency.test.ts:70<br>automation/tests/st/concurrency.test.ts:80<br>automation/tests/st/concurrency.test.ts:94 |
+| TC-ST-030 | Sensitive data never appears in logs or error responses | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/sensitive-data.test.ts:114 |
+| TC-ST-031 | Challenge-binding secret stays server-side and survives rotation | P1 | R1 | automated | automated | fail (A pass, B fail, C pass) | 2026-12-18 | automation/tests/st/binding-secret.test.ts:29<br>automation/tests/st/binding-secret.test.ts:49<br>automation/tests/st/binding-secret.test.ts:64 |
+| TC-ST-032 | Other authentication is kept apart from the payment | P1 | R1 | automated | automated | pass | 2026-12-18 | automation/tests/st/auth-boundaries.test.ts:49<br>automation/tests/st/auth-boundaries.test.ts:63<br>automation/tests/st/auth-boundaries.test.ts:78 |

@@ -31,7 +31,7 @@ export type ServerOptions = {
    * Per-route options, e.g. the full methodDetails with splits (SDK: "include the complete methodDetails in the
    * route options"), meta (sent as opaque), description or expires.
    */
-  route?: { methodDetails?: Record<string, unknown>; externalId?: string; meta?: Record<string, string>; description?: string; expires?: string; [option: string]: unknown }
+  route?: { methodDetails?: Record<string, unknown>; externalId?: string; meta?: Record<string, string>; description?: string; expires?: string;[option: string]: unknown }
   /**
    * mppx server options: requiresAuth selects Payment-Authorization for the credential; attestation adds
    * other-authentication verifiers checked before any payment processing (TC-ST-010).
@@ -47,6 +47,8 @@ export type ServerOptions = {
   /** Replace the node transport, e.g. with the simulated one for ST. */
   transport?: TronTransport
   secretKey?: string
+  /** Start serving without awaiting the SDK's startup check (`ready`), like an application that forgets to (TC-ST-026 M). */
+  skipReady?: boolean
   /** Store to use instead of a new in-memory one; passing the same store to a second server models a restart with a persistent store. */
   store?: ReturnType<typeof Store.memory>
   /** solidified: require a solidified block before the receipt (SYS-506 configurable option). */
@@ -116,20 +118,21 @@ export function createPayment(options: ServerOptions, writes = countWrites) {
   })
   const hashPayer = options.hashPayer
   const authorizeHash = options.authorizeHash ?? (hashPayer ? () => hashPayer : undefined)
+  const chargeMethod = serverTron.charge({
+    adapter, chainId, currency: options.currency, recipient: options.recipient,
+    ...(options.credentialTypes === null ? {} : { credentialTypes: options.credentialTypes ?? ['transaction'] }),
+    ...(options.permit2 ? { permit2: options.permit2 } : {}),
+    ...(authorizeHash ? { authorizeHash } : {}),
+    ...(options.authorizationDomain ? { authorizationDomain: options.authorizationDomain } : {}),
+    store: options.store ?? Store.memory(),
+    ...(options.extra ?? {}),
+  } as Parameters<typeof serverTron.charge>[0])
   const payment = ServerMppx.create({
     secretKey: options.secretKey ?? TEST_SECRET,
     ...(options.mppx ?? {}),
-    methods: [serverTron.charge({
-      adapter, chainId, currency: options.currency, recipient: options.recipient,
-      ...(options.credentialTypes === null ? {} : { credentialTypes: options.credentialTypes ?? ['transaction'] }),
-      ...(options.permit2 ? { permit2: options.permit2 } : {}),
-      ...(authorizeHash ? { authorizeHash } : {}),
-      ...(options.authorizationDomain ? { authorizationDomain: options.authorizationDomain } : {}),
-      store: options.store ?? Store.memory(),
-      ...(options.extra ?? {}),
-    } as Parameters<typeof serverTron.charge>[0])],
+    methods: [chargeMethod],
   })
-  return Object.assign(payment, { chainWrites: counted.writes })
+  return Object.assign(payment, { chainWrites: counted.writes, ready: chargeMethod.ready })
 }
 
 export async function startServer(options: ServerOptions): Promise<TestServer> {
@@ -156,12 +159,13 @@ export async function startServer(options: ServerOptions): Promise<TestServer> {
         res.writeHead(options.denyAfterPayment.status, { 'content-type': 'application/problem+json' }).end(JSON.stringify(options.denyAfterPayment.body))
         return
       }
-      res.writeHead(200,{ 'content-type': 'application/json' }).end(JSON.stringify({ content: 'paid resource' }))
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ content: 'paid resource' }))
     } catch (error) {
       if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json' })
       if (!res.writableEnded) res.end(JSON.stringify({ error: String(error) }))
     }
   })
+  if (!options.skipReady) await payment.ready
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address()

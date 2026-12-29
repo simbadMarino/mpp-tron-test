@@ -3,6 +3,16 @@
 **Requirements not met:** SYS-006, SYS-008, SYS-202
 **Test cases:** TC-SIT-004 variant A, TC-SIT-004 variant B, TC-SIT-009 step 8
 **Severity:** Major: a misconfigured server starts and fails every paid request with 500.
+**Status:** Fixed, verified on 5c08a03874e513ee54db692d71d1282a0ac7a9eb (Nile, 21 Dec 2026). GitHub: https://github.com/aziz1975/tron-mpp-sdk/issues/1
+
+## Resolution
+The text below describes 7de840ab2d46fd9a12db48450ac4c31db53627c1. In 5c08a03874e513ee54db692d71d1282a0ac7a9eb:
+- An unsupported chainId (A) makes `tron.charge(...)` throw.
+- The checks that need the node (B, C) are exposed as the promise `chargeMethod.ready`. The application
+  awaits it before opening the HTTP listener, and it rejects with the cause.
+
+The test harness now awaits `ready` in `startServer` (`automation/src/server.ts`). TC-SIT-004 A, TC-SIT-004 B
+and TC-SIT-009 pass.
 
 ## Summary
 `tron.charge(...)` accepts an invalid configuration without error. The network and token checks
