@@ -1,44 +1,28 @@
 # TRON MPP System Requirements Specification (SyRS)
+version: 0.1
 
 System requirements (SYS-xxx) for the "tron" payment method, charge and session intents.
 
-Scope: the "charge" and "session" intents of the "tron" payment method, implemented as a TRON MPP first-party SDK
+## Scope 
+The "charge" and "session" intents of the "tron" payment method, implemented as a TRON MPP first-party SDK
 (https://mpp.dev/payment-methods/custom#first-party-sdk). TRC-20 only; native TRX and TRC-10 are out of scope.
 Charge = one-time transfer per request. Session = escrow payment channel with off-chain cumulative vouchers.
 
-Baseline
-
-The following SHA-256 digests identify the exact plain-text drafts reviewed. base is the text published on 8 December 2026 (expires 11 June 2027), reviewed on 14 December 2026. charge and intent-charge are the texts published on 24 November 2026 (expire 28 May 2027), reviewed on 24 November 2026.
-
-| Spec key | Published text | SHA-256 |
-|---|---|---|
-| base | [draft-httpauth-payment-01](https://paymentauth.org/draft-httpauth-payment-01.txt), local copy `reference/published/draft-httpauth-payment-01_2026-12-08.txt` | `37d4b124054a8fe718143951bae5f2165d8ac863bfa9cc19bbf53aad65d21c6b` |
-| charge | [draft-evm-charge-00](https://paymentauth.org/draft-evm-charge-00.txt) | `35794b26edbb2420e52e58b4d03063ab356e02bb909af0fc885d125b4ea5b351` |
-| intent-charge | [draft-payment-intent-charge-00](https://paymentauth.org/draft-payment-intent-charge-00.txt), inherited through charge §1.5 | `febf701b839ac7beb7c4a22df9e7895b91e9977c0215b814c98c6987cb28304e` |
-
-- Historical source IDs refer to `base-httpauth-payment.md` (9 Sep 2026, aligned with the 8 Dec 2026 base text on 14 Dec 2026) and `evm-charge.md` (2 Nov 2026). Section 19 also maps clauses reviewed directly against the pinned texts.
-- Re-pin of base, 14 Dec 2026: the previous pin was the 24 Nov 2026 text (SHA-256 `bd19104ef4a4fe40e028c20d0c51170e0470cf14e3102a0e526b0bc287a81827`), which was not archived and could not be compared directly. Against the 8 Dec 2026 text, the requirements already reflected every clause except base §4.2 "valid credential, but resource no longer exists", now SYS-128. The HMAC layout and vectors (§5.1.2.1.1–5.1.2.1.1.1) are unchanged since the 5 Oct 2026 text.
-- tron-charge = `draft-tron-charge.txt` (23 Nov 2026). Its sections 1–10 adapt the EVM method. Section 11 defines TRON resource sponsorship. Sections 12–13 cover IANA and references.
-- session = `draft-evm-session-00` (11 Nov 2026, expires 15 May 2027) -> `evm-session.md` (SES-xxx)
-- sdk    = mpp.dev "Custom payment methods" page, First-party SDK section and Gotchas (read 12 Nov 2026)
-
-
-Intent applicability
+## Intent applicability
 - Both intents: SYS-0xx (SDK), SYS-1xx (request flow), SYS-203 (addresses), SYS-301..305 (credential framing and
   client validation), SYS-503..507, SYS-513 and SYS-514 (on-chain result, broadcast, confirmation, node trust, Permit2 signing), SYS-602,
   SYS-701..705 (common errors, with session-specific mappings in SYS-1701..1703), SYS-8xx (security)
 - Charge only: the rest of SYS-2xx..SYS-5xx, SYS-601, SYS-710..713
 - Session only: SYS-10xx..SYS-18xx
 
-System boundary
+## System boundary
 - The system: the TRON MPP first-party SDK and, for the session intent, the channel escrow contract. The contract is a deliverable next to the SDK package.
 - External to the system: the TRON network and its nodes, the TRC-20 token contracts, Permit2, and the applications
   that embed the SDK client or the SDK server. The system interacts with them; it does not specify them.
 - The requirements describe behavior observable at that boundary (HTTP messages, signed data, transactions and
   on-chain state), not the internal design of the software.
 
-Verification levels (test levels per ISTQB / ISO/IEC/IEEE 29119). A requirement has one ID and may be verified at more
-than one level.
+## Verification levels
 - ST = System test: the SDK client and SDK server as a whole, with the TRON network simulated by a mock or stub node.
   Covers framing, schemas, verification logic and HTTP behavior.
 - SIT = System integration test (end-to-end): the system together with a live TRON network (Nile testnet by default,
@@ -47,31 +31,10 @@ than one level.
 - CT = Component test: the channel escrow contract by itself, called directly on a TRON network or local TVM without
   the SDK. Session only.
 
-Field guide
-- Spec: section in a document named in Baseline. "project" = no spec clause; decided for this SDK.
-- Level: MUST / SHOULD / MAY as in the spec (RFC 2119). Combined values mean the clause has several parts.
-  "(project)" marks a level assigned by this project because the source is not normative.
-- Role: Client (SDK client), Server (SDK server), Both, SDK (package as a whole), Contract (channel escrow contract)
-- Verification: verification level(s), ST / SIT / CT as defined above; ST/SIT = both
-- Implementer: which software makes the requirement true. mppx = handled by the `mppx` library (confirm with a
-  conformance check once the method is plugged in, do not re-implement); sdk = code of the TRON MPP SDK; contract =
-  channel escrow contract; app = the application or deployment embedding the SDK (the SDK at most exposes a hook or
-  documents it). Combined values = shared, first one leads. The mppx assignments come from the mpp.dev documentation
-  (read 12 Nov 2026), not from the library source; confirm them when implementation starts.
-- Release: R1 = charge intent with permit2, transaction and hash, plus everything both intents share; R2 = session
-  intent (Permit2 or client-paid funding); R3 = EIP-3009 token authorization, pending decision D4. R2/R3 = the
-  requirement has a part in each.
-- Source: BASE/EVM/SES requirements merged into this one; "direct (see Spec)" = direct upstream clause with no local extraction ID, "-" = TRON- or SDK-specific
-- TRON: same = upstream text applies as written, adapt = adapted to TRON, review = open design decision (see Note and
-  the open decisions table), new = added for TRON or the SDK
-- Status: open | n/a (give reason) | doc (covered by at least one test case)
-- Note: TRON adaptation detail or open question (optional)
 
-Important: IDs are permanent; never renumber or reuse; mark deprecated instead. IDs are grouped in blocks of 100 per
-section so new requirements can be added next to related ones.
-Parser contract: each requirement starts with `## <ID> <title>` and uses `- Key: value` lines.
 
-Sections
+## Sections
+
 1. SDK packaging and configuration (SYS-0xx)
 2. Request flow (SYS-1xx)
 3. Charge request schema (SYS-2xx)
@@ -92,6 +55,7 @@ Sections
 18. Open decisions
 19. Source map
 20. Configuration parameters
+21. Appendix
 
 
 # 1. SDK packaging and configuration
@@ -133,7 +97,7 @@ Sections
 - Text: One `Method.from` definition (name, intent, request schema, credential payload schema) is the single source for both client and server; neither side redefines the schemas.
 
 ## SYS-004 Method identifier is "tron"
-- Spec: base §5.1.1, 6.1; charge §11.1
+- Spec: base §5.1.1, 6.1; charge §12.1
 - Level: MUST
 - Role: Both
 - Verification: ST
@@ -145,7 +109,7 @@ Sections
 - Text: The method identifier is the lowercase ASCII string `tron` (1*LOWERALPHA, case-sensitive) in challenges, credentials and receipts; other casings are not accepted as this method.
 
 ## SYS-005 Intent is "charge" or "session"
-- Spec: base §5.1.1, 7.1; charge §11.2
+- Spec: base §5.1.1, 7.1; charge §12.2
 - Level: MUST
 - Role: Both
 - Verification: ST
@@ -256,7 +220,7 @@ Sections
 - Text: If the client opens connections or listeners (for example node subscriptions), the method exposes `cleanup()` that releases them.
 
 ## SYS-014 Permit2 deployments per network
-- Spec: project; charge §4.2, 10.5; session §8.2
+- Spec: project; charge §4.2.4, 10.5; session §8.2
 - Level: MUST (project)
 - Role: SDK
 - Verification: ST/SIT
@@ -463,7 +427,7 @@ the credential type and is expanded in section 6.
 - Note: Verify issuance and validation against all three expected IDs in base §5.1.2.1.1.1 (neither header nor opaque, header alone, and header with opaque).
 
 ## SYS-112 Challenge binding verification
-- Spec: base §5.1.2.1; charge §6 steps 3-4
+- Spec: base §5.1.2.1; charge §6 step 2
 - Level: MUST
 - Role: Server
 - Verification: ST
@@ -559,7 +523,7 @@ the credential type and is expanded in section 6.
 - Text: The server keeps challenges under 8KB (SHOULD); the client handles challenges of at least 4KB and the server handles credentials of at least 4KB (MUST), including a hex-encoded signed TRON transaction.
 
 ## SYS-120 No side effects for unpaid requests
-- Spec: base §11.4; intent-charge §4.4; tron-charge §11.4
+- Spec: base §11.4; intent-charge §4.4; charge §11.4
 - Level: MUST
 - Role: Server
 - Verification: ST/SIT
@@ -734,7 +698,7 @@ Decoded `request` for the tron method (addresses per SYS-203):
 - TRON: adapt
 - Status: open
 - Text: All TRON-specific fields are nested under methodDetails; methodDetails.chainId is a required number identifying the TRON network; when permit2 is an accepted credential type (which includes every challenge with splits), methodDetails.permit2Address is required and equals the Permit2 deployment of SYS-014 for that chainId, and methodDetails.spender is required and equals the address the server submits Permit2 transfers from (its fee payer account); without permit2 both may be omitted; methodDetails.resourceSponsor is optional (SYS-215).
-- Note: Decision D2 (revised 23 Nov 2026): permit2Address has no default and is required only when permit2 is offered, so a network without a Permit2 deployment (Shasta at present) can still issue transaction and hash challenges. spender is not in the EVM draft: Permit2 signatures commit to the spender and the contract checks it against the caller, so the client cannot sign without it (tron-charge Appendix C, open issue 10).
+- Note: Decision D2 (revised 23 Nov 2026): permit2Address has no default and is required only when permit2 is offered, so a network without a Permit2 deployment (Shasta at present) can still issue transaction and hash challenges. spender is not in the EVM draft: Permit2 signatures commit to the spender and the contract checks it against the caller, so the client cannot sign without it (charge Appendix C, open issue 10).
 
 ## SYS-205 Client rejects unsupported chainId
 - Spec: charge §4.2.1
@@ -832,7 +796,7 @@ Decoded `request` for the tron method (addresses per SYS-203):
 - Source: EVM-009
 - TRON: adapt
 - Status: open
-- Text: The server rejects a challenge with splits that is fulfilled with a transaction, authorization or hash credential with 402 invalid-payload and a fresh challenge (SYS-701), and settles nothing on-chain for it. The check comes after the challenge binding, expiry and consumption checks (charge §6 step 5).
+- Text: The server rejects a challenge with splits that is fulfilled with a transaction, authorization or hash credential with 402 invalid-payload and a fresh challenge (SYS-701), and settles nothing on-chain for it. The check comes after the challenge binding, expiry and accepted-type checks and before the replay check (charge §6 step 5, SYS-401).
 - Note: Decision D3 (resolved): splits are in scope on the networks listed in SYS-014; on a network without a Permit2 deployment the server does not issue splits.
 
 ## SYS-213 Transfer ordering and primary remainder
@@ -860,7 +824,7 @@ Decoded `request` for the tron method (addresses per SYS-203):
 - Text: The client exposes every split recipient and amount to the confirmation hook (SYS-305) and flags a primary remainder that is small relative to the total.
 
 ## SYS-215 Resource sponsorship field
-- Spec: project; tron-charge §11.2
+- Spec: project; charge §11.2
 - Level: MUST (project)
 - Role: Both
 - Verification: ST
@@ -922,8 +886,9 @@ Decoded `request` for the tron method (addresses per SYS-203):
 - Source: BASE-039, BASE-054, EVM-038
 - TRON: same
 - Status: open
-- Text: Before signing or broadcasting, the client verifies the amount for the requested resource against maxAmount, the token against currencies, the chain against SYS-007, and the validity window against policy. It checks the primary recipient and every split recipient by decoded address against the recipients expected for this resource by the application or explicitly confirmed by the user. It verifies the split sum under SYS-210. An unexpected recipient, including a single unexpected split payee, prevents automatic payment. Any unresolved check fails before a signature or transaction, regardless of Accept-Payment.
+- Text: Before signing or broadcasting, the client verifies the amount for the requested resource against maxAmount, the token against currencies, the chain against SYS-007, and the validity window: it refuses a challenge whose expires has passed (SYS-106), and every authorization it signs (Permit2 deadline, authorization validBefore, transaction expiration) ends no later than the challenge's expires and no later than 5 minutes after signing (D26). It checks the primary recipient and every split recipient by decoded address against the recipients expected for this resource by the application or explicitly confirmed by the user. It verifies the split sum under SYS-210. An unexpected recipient, including a single unexpected split payee, prevents automatic payment. Any unresolved check fails before a signature or transaction, regardless of Accept-Payment.
 - Note: Option names follow the `mppx` client options documented on mpp.dev (read 12 Nov 2026); confirm against the library when implementing.
+- Note: D26 (resolved 15 Dec 2026) closes gap G7. A challenge whose expires lies far in the future is not refused; the 5-minute bound on what the client signs limits the exposure instead.
 
 ## SYS-305 Origin display and user confirmation
 - Spec: base §11.12; intent-charge §8.2
@@ -1013,7 +978,6 @@ Decoded `request` for the tron method (addresses per SYS-203):
 - TRON: adapt
 - Status: open
 - Text: challengeHash = keccak256(packed(challenge.id, challenge.realm)); the wire witness contains challengeHash as a 0x-prefixed 32-byte hex string and externalId as the exact request string (empty string when the request has none); the witness type string passed to Permit2 is exactly `PaymentWitness witness)PaymentWitness(bytes32 challengeHash,string externalId)TokenPermissions(address token,uint256 amount)` (no space after any comma); typed data is signed per TIP-712.
-- Note: The text rendering of the EVM draft shows a space after the comma in "bytes32 challengeHash, string externalId", which TIP-712/EIP-712 type encoding does not allow and which would make every signature fail on-chain; tron-charge §5.2.3 uses the string above (Appendix C, open issue 9). SYS-514 confirms it against the deployed contract.
 
 ## SYS-322 Client checks its Permit2 allowance before signing
 - Spec: project; charge §5.2, 10.3
@@ -1051,7 +1015,7 @@ verification requirements (EVM-027..031) each mix pre-checks and on-chain steps;
 the on-chain half is the matching flow requirement in section 6, which is the one listed as carrier in the source map.
 
 ## SYS-401 Common verification steps
-- Spec: charge §6 steps 1-5
+- Spec: charge §6 steps 1-6, 8
 - Level: MUST
 - Role: Server
 - Verification: ST
@@ -1060,24 +1024,24 @@ the on-chain half is the matching flow requirement in section 6, which is the on
 - Source: EVM-026
 - TRON: same
 - Status: open
-- Text: In order: decode the base64url credential and parse the JSON; payload.type is one of the types accepted for the challenge; the challenge is authenticated by its binding (SYS-112), which proves the server issued it and that no echoed field was changed (reject otherwise); a splits challenge is rejected unless payload.type is permit2; then type-specific verification runs.
-- Note: Either design passes: a stateless server recomputes the HMAC binding from the echoed parameters (SYS-111, as `mppx` does per the mpp.dev docs), a stateful one looks the challenge up by id. For charge, SYS-710 tracks both the challenge ID and proof independently of how the binding is verified.
+- Text: In order: decode the base64url credential and parse the JSON; authenticate the challenge by its binding (SYS-112), which proves the server issued it and that no echoed field was changed (reject otherwise); the challenge has not expired (SYS-106); payload.type is present and is one of the types the authenticated challenge accepts; a splits challenge is rejected unless payload.type is permit2; then type-specific verification runs. A credential with several faults is rejected for the earliest failing step. Replay protection (SYS-710) depends on the proof token, which depends on payload.type, so it comes after the splits step: the atomic reservation of challenge id and proof token happens before any settlement side effect, and an already consumed challenge id MAY be rejected earlier, but only after the splits step.
+- Note: Either design passes: a stateless server recomputes the HMAC binding from the echoed parameters (SYS-111, as `mppx` does per the mpp.dev docs), a stateful one looks the challenge up by id. For charge, SYS-710 tracks both the challenge ID and proof independently of how the binding is verified. Decision D27 (resolved 16 Dec 2026): the binding comes before every check that reads the challenge (accepted types, splits), so those checks never act on unauthenticated values; charge §6 was reordered to match, and its replay check moved after the splits step to follow charge §8.
 
 ## SYS-402 Transaction pre-broadcast verification
-- Spec: charge §6.3 steps 1-5
+- Spec: charge §6.3 steps 1-7, 9
 - Level: MUST
 - Role: Server
-- Verification: ST
+- Verification: ST/SIT
 - Implementer: sdk
 - Release: R1
 - Source: -
 - TRON: adapt
 - Status: open
 - Text: Before broadcasting the server deserializes the transaction and verifies: the transaction ID equals SHA-256 of raw_data; exactly one contract of type TriggerSmartContract; contract_address equals currency; call_value and TRC-10 value are zero; calldata starts with a9059cbb and decodes to the challenge recipient and amount with no trailing data; the signatures satisfy the permission of the owner_address account named by the contract's Permission_id (0 for owner, 2 or higher for an active permission), read from the TRON network: each signature recovers, over the transaction ID, to a different key of that permission, the weights of those keys reach the permission's threshold, and an active permission's operations allow TriggerSmartContract; expiration has not passed; the owner account exists on the TRON network (is activated), otherwise the credential is rejected with verification-failed and a detail naming the cause, unless account activation is enabled (SYS-517); for a sponsored payment, the remaining time to expiration covers the sponsored steps of SYS-515.
-- Note: Pre-broadcast half of EVM-030 (carried by SYS-501). A TRON transaction has no chainId field: the network is bound by the reference block (TAPOS), which the node of the configured chain enforces on broadcast (SYS-504). Decision D7 (resolved 23 Nov 2026): the server checks signatures against the account's actual permission in R1, so single-signature and multi-signature transactions follow one procedure. Recovering to owner_address is not enough: a key removed from the account's permissions still recovers to the address, the node would reject the transaction at broadcast, and for a sponsored payment the server would already have delegated (SYS-515). An unmodified account has its own key with weight 1 and threshold 1, so one signature suffices. The account check reads only; activation is a chain write and belongs to settlement (SYS-012, SYS-517). An unactivated account cannot transfer a TRC-20 token and resource delegation to it does not work (decision D20, confirmed by the project owner 23 Nov 2026), so the check applies to every transaction credential, sponsored or not.
+- Note: Pre-broadcast half of EVM-030 (carried by SYS-501). A TRON transaction has no chainId field: the network is bound by the reference block (TAPOS), which the node of the configured chain enforces on broadcast (SYS-504). Decision D7 (resolved 23 Nov 2026): the server checks signatures against the account's actual permission in R1, so single-signature and multi-signature transactions follow one procedure. Recovering to owner_address is not enough: a key removed from the account's permissions still recovers to the address, the node would reject the transaction at broadcast, and for a sponsored payment the server would already have delegated (SYS-515). An unmodified account has its own key with weight 1 and threshold 1, so one signature suffices. The account check reads only; activation is a chain write and belongs to settlement (SYS-012, SYS-517). An unactivated account cannot transfer a TRC-20 token and resource delegation to it does not work (decision D20, confirmed by the project owner 23 Nov 2026), so the check applies to every transaction credential, sponsored or not. Verification split (16 Dec 2026, project owner): the structural checks and the expiration are verified offline (ST); the account permission, account activation and sponsored-time clauses depend on data read from the TRON network and are verified on Nile (SIT).
 
 ## SYS-403 Hash pre-verification
-- Spec: charge §6.4 step 1
+- Spec: charge §6.4 steps 1-2
 - Level: MUST
 - Role: Server
 - Verification: ST
@@ -1090,7 +1054,7 @@ the on-chain half is the matching flow requirement in section 6, which is the on
 - Note: First step of EVM-031 (carried by SYS-502). Accounts with changed or multi-signature permissions can already pay with hash: the node enforced their permissions on broadcast, and the server only reads the result (decision D7).
 
 ## SYS-404 Permit2 pre-submit verification
-- Spec: charge §5.2.3, 6.1; tron-charge §6.1
+- Spec: charge §5.2.3, 6.1
 - Level: MUST
 - Role: Server
 - Verification: ST/SIT
@@ -1103,7 +1067,7 @@ the on-chain half is the matching flow requirement in section 6, which is the on
 - Note: Decision D3 (resolved): Permit2 deployments per SYS-014; signing compatibility is verified by SYS-514. Permission check (added 23 Nov 2026): Permit2 verifies the signature with ecrecover, which knows nothing about TRON account permissions, so the address's original key can still sign permit2 transfers after the owner permission was changed to other keys (key rotation after a compromise, or multi-signature) for every token with an outstanding approval to Permit2. The check stops the SDK from being the path for such a transfer; it cannot protect the account against direct calls to Permit2, for which the only remedy is revoking the approval (charge §10.5). Decision D7 (confirmed 23 Nov 2026): multi-signature accounts cannot use permit2 and pay with transaction or hash. An unmodified account has its own key with weight 1 and threshold 1 in the owner permission, so it always passes. Multi-signature transactions themselves are decision D7.
 
 ## SYS-405 Authorization pre-submit verification
-- Spec: charge §6.2 steps 1-7
+- Spec: charge §6.2 steps 1-8
 - Level: MUST
 - Role: Server
 - Verification: ST/SIT
@@ -1236,7 +1200,7 @@ Permit2 and authorization flows (server submits and pays):
 ```
 
 ## SYS-501 Transaction charge flow
-- Spec: charge §6.3 steps 6-9, 7.3
+- Spec: charge §7, 7.3
 - Level: MUST
 - Role: Both
 - Verification: SIT
@@ -1261,7 +1225,7 @@ Permit2 and authorization flows (server submits and pays):
 - Text: The client broadcasts the transfer and presents its transaction ID; the server, without broadcasting anything, fetches the transaction info from the TRON network, requires SYS-503, SYS-505 and SYS-506, then records both challenge and proof as consumed under SYS-710 and delivers the resource with a receipt; an unknown or not yet included ID is rejected.
 
 ## SYS-503 On-chain success determination
-- Spec: charge §6.1-6.4 ("receipt status success")
+- Spec: charge §6.4 step 4, 7, 10.9
 - Level: MUST
 - Role: Server
 - Verification: SIT
@@ -1274,7 +1238,7 @@ Permit2 and authorization flows (server submits and pays):
 - Note: TRON counterpart of "status 0x1": failed TRON transactions are still recorded on-chain and still cost the fee payer, so the execution result in the transaction info must be checked explicitly.
 
 ## SYS-504 Broadcast rejection handling
-- Spec: charge §6.3 step 6, 9
+- Spec: charge §7.3
 - Level: MUST
 - Role: Server
 - Verification: SIT
@@ -1283,11 +1247,11 @@ Permit2 and authorization flows (server submits and pays):
 - Source: -
 - TRON: new
 - Status: open
-- Text: When the node refuses a broadcast (bad signature, reference block not on this chain, expired transaction, insufficient bandwidth or balance, contract validation error) the server answers 402 with verification-failed, delivers nothing and records nothing as consumed.
-- Note: Decision D8 -- handling of "duplicate transaction" (the client also broadcast it): reject, or continue as a hash-style verification of the same ID.
+- Text: When the node refuses a broadcast (bad signature, reference block not on this chain, expired transaction, insufficient bandwidth or balance, contract validation error) or answers that the transaction is a duplicate (the client already broadcast it), the server answers 402 with verification-failed, delivers nothing and records nothing as consumed.
+- Note: Decision D8 (resolved 17 Dec 2026): a duplicate-transaction answer is a rejection like the others; the server does not continue as a hash-style verification of the same ID. A client that broadcast its own transaction credential can still present the txID as a hash credential where the challenge offers hash, since nothing was consumed.
 
 ## SYS-505 Transfer event matching
-- Spec: charge §6.1 step 4, 6.2 step 10, 6.3 step 9, 6.4 step 4
+- Spec: charge §6.4 step 5, 7
 - Level: MUST
 - Role: Both
 - Verification: SIT
@@ -1303,7 +1267,7 @@ Permit2 and authorization flows (server submits and pays):
 - Spec: charge §7.5
 - Level: MUST/SHOULD
 - Role: Server
-- Verification: SIT
+- Verification: ST/SIT
 - Implementer: sdk
 - Release: R1
 - Source: EVM-032, SES-141
@@ -1318,12 +1282,12 @@ Permit2 and authorization flows (server submits and pays):
 - Role: Server
 - Verification: SIT
 - Implementer: sdk
-- Release: R1
+- Release: R2
 - Source: SES-095
 - TRON: new
 - Status: open
 - Text: A transaction that is not yet included may be awaited up to a bounded timeout; if the required confirmation is not reached within the configured timeout the server returns an error without Payment-Receipt and without delivering the resource; a server-broadcast transaction is definitively failed on expiry only when the server confirms it was never included; any delegation made for it (SYS-516) is reclaimed.
-- Note: For charge, a timeout alone does not release the SYS-710 reservation. D10 concerns the response code and whether the client may resubmit the same credential to learn the outcome of the pending attempt.
+- Note: For charge, a timeout alone does not release the SYS-710 reservation. D10 concerns the response code and whether the client may resubmit the same credential to learn the outcome of the pending attempt. Moved from R1 to R2 on 17 Dec 2026 (D28).
 
 ## SYS-508 Permit2 charge flow
 - Spec: charge §5.2.4, 6.1, 7.1
@@ -1339,7 +1303,7 @@ Permit2 and authorization flows (server submits and pays):
 - Note: Decision D3 (resolved): Permit2 deployments per SYS-014; signing compatibility is verified by SYS-514. The EVM draft names the batch call permitBatchWitnessTransferFrom; Permit2 has no function of that name: the batch call is an overload of permitWitnessTransferFrom taking arrays, and PermitBatchWitnessTransferFrom is only the name of its signed typed-data type.
 
 ## SYS-509 Authorization charge flow
-- Spec: charge §6.2 steps 8-10, 7.2
+- Spec: charge §7, 7.2
 - Level: MUST
 - Role: Both
 - Verification: SIT
@@ -1357,14 +1321,15 @@ Permit2 and authorization flows (server submits and pays):
 - Role: Server
 - Verification: SIT
 - Implementer: sdk
-- Release: R1
+- Release: R2
 - Source: EVM-020, EVM-040
 - TRON: adapt
 - Status: open
 - Text: For permit2 and authorization the server account pays Energy and Bandwidth (staked, delegated or burned TRX) and sets a bounded fee_limit; for sponsored transactions (SYS-515) the delegating account provides the delegated Energy and Bandwidth and the server pays the delegate, reclaim and any activation transactions; the server monitors these resources, its TRX balance, the delegation pool and the activation budget, and stops offering server-paid credential types or resourceSponsor (no new challenges offering them) when it cannot cover a settlement.
+- Note: Moved from R1 to R2 on 17 Dec 2026 (D28).
 
 ## SYS-511 Simulate before server-paid submission
-- Spec: charge §6.1, 6.2, 10.6, 10.7
+- Spec: charge §6.1, 6.2, 10.6, 10.7, 11.4
 - Level: SHOULD
 - Role: Server
 - Verification: SIT
@@ -1380,7 +1345,7 @@ Permit2 and authorization flows (server submits and pays):
 - Spec: base §4.4.3.3, 11.3; project
 - Level: MUST (project)
 - Role: Client
-- Verification: SIT
+- Verification: ST
 - Implementer: sdk
 - Release: R1
 - Source: -
@@ -1415,7 +1380,7 @@ Permit2 and authorization flows (server submits and pays):
 - Note: The one remaining technical risk for Permit2 on TRON. The domain-separator half was checked by hand on 22 Nov 2026 and matches on both networks (see SYS-014); the test keeps it as a regression check. A failure here reopens decision D3.
 
 ## SYS-515 Sponsored transaction charge flow
-- Spec: project; tron-charge §11.4
+- Spec: project; charge §11.4
 - Level: MUST (project)
 - Role: Both
 - Verification: SIT
@@ -1428,7 +1393,7 @@ Permit2 and authorization flows (server submits and pays):
 - Note: Decision D17 (delegation source). Facts behind the flow are decision D20 (resolved). Release pending decision D19.
 
 ## SYS-516 Delegation bounded and always reclaimed
-- Spec: project; tron-charge §11.5
+- Spec: project; charge §11.5
 - Level: MUST (project)
 - Role: Server
 - Verification: SIT
@@ -1441,7 +1406,7 @@ Permit2 and authorization flows (server submits and pays):
 - Note: The delegated resources belong to the payer's account until reclaimed and can be spent on any transaction (SYS-518). Decision D20 (resolved 23 Nov 2026): reclaiming returns the staked TRX at once, but the Energy the payer consumed comes back to the server's account as used Energy and recovers fully only over 24 hours, so the server's daily sponsorship capacity is bounded by its stake (see SYS-510 for when the server stops offering sponsorship). Release pending decision D19.
 
 ## SYS-517 Optional account activation
-- Spec: project; tron-charge §11.6
+- Spec: project; charge §11.6
 - Level: MUST (project)
 - Role: Server
 - Verification: ST/SIT
@@ -1454,7 +1419,7 @@ Permit2 and authorization flows (server submits and pays):
 - Note: Activation cannot be reclaimed; the fee is a permanent cost to the server provider, which is why it is off by default. The account-creation fee is 1 TRX at 23 Nov 2026 (decision D20); it is still read from the chain parameters because the network can change it. Decision D18 (activation method). Release pending decision D19.
 
 ## SYS-518 Sponsorship abuse limits
-- Spec: project; charge §10.6; tron-charge §11.8
+- Spec: project; charge §10.6, 11.8
 - Level: MUST/SHOULD (project)
 - Role: Server
 - Verification: ST/SIT
@@ -1485,13 +1450,14 @@ Permit2 and authorization flows (server submits and pays):
 - Spec: base §5.3.1; charge §7.6
 - Level: MUST
 - Role: Server
-- Verification: ST/SIT
+- Verification: ST
 - Implementer: mppx
 - Release: R1
 - Source: BASE-034, EVM-034
 - TRON: same
 - Status: open
 - Text: Payment-Receipt never appears on a non-2xx response; failures are expressed only through status codes and Problem Details.
+- Note: Verification changed from ST/SIT to ST on 17 Dec 2026: every SIT rejection already checks that no receipt is sent.
 
 
 # 8. Errors and replay protection
@@ -1602,13 +1568,14 @@ For charge, classify the cause using the following mapping. The specific base §
 - Spec: base §11.5; charge §8; intent-charge §8.3
 - Level: MUST/SHOULD
 - Role: Server
-- Verification: ST/SIT
+- Verification: ST
 - Implementer: sdk
 - Release: R1
 - Source: BASE-053
 - TRON: same
 - Status: open
 - Text: Concurrent submissions can produce at most one successful server-initiated payment, one accepted charge and one execution of the resource handler when they share either a challenge ID or a proof. Verify this for identical credentials, different valid proofs for one challenge, and one proof presented under different challenges, including across server instances. A recognized SYS-121 retry can return the original response. Sponsored attempts also remain serialized per payer address (SYS-515).
+- Note: Verification changed from ST/SIT to ST on 17 Dec 2026: the concurrency rules are checked against a simulated node, including two server instances sharing a store.
 
 ## SYS-713 Permit2 nonce conflicts and contract address
 - Spec: charge §10.5
@@ -1635,8 +1602,9 @@ For charge, classify the cause using the following mapping. The specific base §
 - Release: R1
 - Source: BASE-047, EVM-037
 - TRON: same
-- Status: open
+- Status: n/a (app: TLS is set up by the application or deployment, not by the SDK)
 - Text: Both sides MUST use TLS 1.2 or later to send Payment messages and SHOULD use TLS 1.3. The server never issues a challenge and the client never sends a credential over plaintext HTTP. Both sides SHOULD reject inbound Payment protocol messages received over a non-TLS connection.
+- Note: Marked n/a for SDK testing on 17 Dec 2026. Neither the SDK nor the mppx client refuses plain HTTP (the test harness runs over http://), so all of it rests on the application; the SDK documentation could say so.
 
 ## SYS-802 Sensitive data handling
 - Spec: base §11.2.1, 11.7, 11.8
@@ -1671,8 +1639,9 @@ For charge, classify the cause using the following mapping. The specific base §
 - Release: R1
 - Source: BASE-055
 - TRON: same
-- Status: open
+- Status: n/a (app: the SDK asks for no account; registration is an application choice)
 - Text: The server requires no user account, registration or prior contact to make a payment. A protected resource may separately require authentication for access under SYS-103.
+- Note: Marked n/a for SDK testing on 17 Dec 2026. Every charge test case pays without any account or registration.
 
 ## SYS-805 Intermediary handling of 402
 - Spec: base §11.10
@@ -3027,7 +2996,7 @@ Requirements marked `TRON: review` depend on the decisions still open. Resolve, 
 | D5 | RESOLVED 23 Nov 2026: source is `did:pkh:tron:<chain ref>:<Base58 address>`, chain reference = chainId in decimal (CAIP-2), revised 23 Nov 2026 from 0x hex; servers accept the hex form as a deprecated alias and normalize it | SYS-303 |
 | D6 | RESOLVED 23 Nov 2026: payload.signature is the hex of the protobuf-serialized Transaction (broadcasthex form). No RLP, no Ethereum JSON-RPC submission (TRON JSON-RPC is read-only) | SYS-310 |
 | D7 | RESOLVED 23 Nov 2026: the server verifies transaction signatures against the account's actual permission (Permission_id, distinct keys, weights, threshold, operations) in R1 (SYS-402). Client side (R2): the client takes an optional Permission_id and a signer that returns one or more signatures, so the application's signer collects them (SYS-007; SYS-313 merged into it 25 Nov 2026); no SDK collection helper. Accepted limit: signing must finish before the challenge expires. permit2 and authorization stay unavailable to multi-signature accounts (SYS-404, SYS-405); hash already works (SYS-403) | SYS-402, SYS-403, SYS-404, SYS-405, SYS-007 |
-| D8 | Duplicate-transaction answer from the node on broadcast | SYS-504 |
+| D8 | RESOLVED 17 Dec 2026 (project owner): a duplicate-transaction answer from the node on broadcast is rejected like any other refused broadcast: 402 verification-failed, nothing delivered, nothing consumed. The server does not continue as a hash-style verification of the same ID; the client can present the txID as a hash credential where hash is offered | SYS-504 |
 | D9 | RESOLVED 23 Nov 2026: default is the first block with a successful result; the server can be configured to require a solidified block | SYS-506 |
 | D10 | Open: response status and whether to accept a retry of the same pending attempt. A timeout preserves both replay reservations and the client does not initiate another payment. | SYS-507, SYS-512, SYS-710 |
 | D11 | Chain identifier: value of block.chainid on the TVM versus the chainId in TIP-712 domains, challenge and receipt. PARTLY RESOLVED 22 Nov 2026: the Permit2 domain separators on mainnet and Nile are built with chainId 728126428 and 3448148188, so block.chainid on the TVM returns these values and TIP-712 domains use them (SYS-014). Still to confirm for the escrow and voucher domain by component test | SYS-514, SYS-1006, SYS-1102, SYS-1301 |
@@ -3045,11 +3014,14 @@ Requirements marked `TRON: review` depend on the decisions still open. Resolve, 
 | D23 | Hardening, open (raised 25 Nov 2026): recovering sponsorship and activation costs. The challenge is issued before the payer is known, so a per-payer surcharge needs a wire change (separate activationFee field). Proposal: no wire change; the application prices expected sponsorship cost into amount, and a new setting "minimum payment amount for sponsorship" keeps resourceSponsor out of challenges below it | SYS-006, SYS-215, SYS-515, SYS-517 |
 | D24 | Hardening, open (raised 25 Nov 2026): missing sponsorship settings. SYS-516 refers to a configured Energy margin that SYS-006 does not list; there is no Bandwidth cap per payment. Proposal: add margin, Bandwidth cap and the D23 sponsorship minimum to SYS-006, and fail creation when the activation minimum is below the sponsorship minimum | SYS-006, SYS-511, SYS-516 |
 | D25 | RESOLVED 25 Nov 2026 (project owner): node behavior for an unactivated payer. (a) Checked on Nile: triggerConstantContract works when owner_address is not activated, so SYS-515 can simulate before activating as written. (b) A newly activated account has the free daily Bandwidth (600), which covers one TRC-20 transfer; the payer is assumed not to spend it between activation and broadcast, so for a payer it activates the server counts that allowance, delegates no Bandwidth and does not re-read after activation (SYS-511). Original question for (b): SYS-511 reads the payer's Bandwidth before activation, when it is 0; a newly activated account gets the free daily allowance, so the server would delegate Bandwidth it does not need. Proposal: count the free allowance or re-read after activation | SYS-511, SYS-515, SYS-517 |
+| D26 | RESOLVED 15 Dec 2026 (project owner): client validity window (gap G7). The client refuses a challenge whose expires has passed, and every authorization it signs (Permit2 deadline, authorization validBefore, transaction expiration) ends no later than the challenge's expires and no later than 5 minutes after signing. No separate limit on how far in the future expires may be; the window is not configurable. Matches the SDK under test (7de840a) | SYS-304 |
+| D27 | RESOLVED 16 Dec 2026 (project owner): order of the common verification steps. charge §6 checked the accepted credential types (read from the challenge) before the challenge binding, so that check acted on values not yet authenticated. The binding now comes second, after decoding, followed by expiry, accepted type, splits, then type-specific checks. Replay (charge §8, SYS-710) needs the proof token, which depends on payload.type, so the consumed-challenge check that was in §6 step 4 moved after the splits step; the atomic reservation of both identifiers stays before any settlement side effect, and an earlier rejection of a consumed challenge id is allowed only after the splits step. This keeps the outcome for a credential with several faults the same on every server; a server that verifies the binding by looking up a stored challenge (charge §6 step 2) therefore keeps consumed challenges until they expire and does not reject them as consumed or unknown at that lookup. charge §6 and SYS-401 were changed. Matches mppx (binding, then expiry, before the payload is parsed) and the SDK under test (7de840a: advertised type, splits, then the challenge record and the reservation); withdraws SDK issue draft 17 | SYS-401, SYS-112 |
+| D28 | RESOLVED 17 Dec 2026 (project owner): SYS-507 (confirmation timeout) and SYS-510 (server fee payer resources) move from R1 to R2. R1 requirements that refer to them (SYS-125, SYS-215, SYS-513, SYS-516, SYS-705, SYS-710) keep the reference; the referenced behavior is verified from R2. The R1 configuration rows for the confirmation timeout and the fee limit of server-submitted transactions (gaps G1, G2) are marked R2. D10 stays open | SYS-507, SYS-510 |
 
 
 # 19. Source map
 
-The first table maps clauses reviewed against the pinned texts (base 8 December, charge and intent-charge 24 November), including clauses without extraction IDs. The following tables retain the historical BASE, EVM and SES carriers.
+The first table maps clauses reviewed against the pinned texts (base 8 December, evm-charge and intent-charge 24 November), including clauses without extraction IDs. Its charge clauses were reviewed against draft-evm-charge-00; the sections cited there have the same numbers in draft-tron-charge-00. The following tables retain the historical BASE, EVM and SES carriers.
 
 | Reviewed clause | SYS requirements |
 |---|---|
@@ -3200,10 +3172,10 @@ value the requirements do not fix yet; the gaps are listed after the tables.
 | Node endpoint | yes | - | Trusted TRON node; it must report the configured chain ID, otherwise no challenges are issued | SYS-006, SYS-008, SYS-513 |
 | Accepted credential types | no | transaction (MUST) and hash (SHOULD) | permit2, authorization, transaction, hash; permit2 only on a network with a Permit2 entry; authorization pending D4 (R3) | SYS-006, SYS-206, SYS-014 |
 | Confirmation policy | no | First block with a successful result | First successful block, or solidified block | SYS-006, SYS-506 |
-| Confirmation timeout | yes | Not specified (G1) | Bounded duration | SYS-507 |
+| Confirmation timeout (R2, D28) | yes | Not specified (G1) | Bounded duration | SYS-507 |
 | Store | yes | - | Shared across server instances and durable across restarts; missing store fails at creation | SYS-006, SYS-710, SYS-711 |
 | Fee payer signer | when permit2 or authorization is accepted, or sponsorship is configured | - | Server account that submits and pays; for permit2 its address is published as methodDetails.spender; it also pays delegate, reclaim and activation transactions | SYS-006, SYS-204, SYS-510 |
-| Fee limit of server-submitted transactions | yes, with a fee payer | Not specified (G2) | Bounded fee_limit in sun | SYS-510 |
+| Fee limit of server-submitted transactions (R2, D28) | yes, with a fee payer | Not specified (G2) | Bounded fee_limit in sun | SYS-510 |
 | Permit2 address | no | Shipped table per network | An override is set explicitly, and the same on the client | SYS-014 |
 | Authorization token domain | when authorization is accepted | - | EIP-712 name and version of the TRC-3009 token; not listed in SYS-006 (G9) | SYS-405, D4 |
 | Challenge binding secret | yes | - | HMAC-SHA256 key for stateless challenge IDs; not listed in SYS-006 (G9) | SYS-111 |
@@ -3233,7 +3205,7 @@ required). SYS-201, SYS-211, SYS-212.
 | Maximum amount | yes | - | Base units, per requested resource | SYS-304 |
 | Accepted currencies | yes | - | TRC-20 contract addresses | SYS-304 |
 | Expected recipients | yes | - | Primary and split recipients, compared by decoded address; an unexpected one prevents automatic payment | SYS-304 |
-| Validity-window policy | yes | Not specified (G7) | Acceptable challenge expiry | SYS-304 |
+| Validity-window policy | no (fixed) | Refuse expired challenges; signed authorizations end at the earlier of the challenge expiry and 5 minutes after signing (D26) | Not configurable | SYS-304, SYS-106 |
 | Supported credential types | no | Not specified | The client never sends a type the challenge does not list; on a missing Permit2 allowance it uses the next listed type it supports | SYS-322 |
 | Confirmation hook | for interactive clients (SHOULD) | - | Receives the requesting origin and the decoded request | SYS-305 |
 | Automatic payment policy | for automatic payment | - | Explicit policy covering every term of SYS-304 | SYS-305 |
@@ -3263,12 +3235,51 @@ required). SYS-201, SYS-211, SYS-212.
 Values or parameters the requirements do not fix yet. Each needs a requirement change or a decision
 before the SDK can set a default or validate it.
 
-1. G1: default and bounds of the confirmation timeout (SYS-507).
-2. G2: bound or default of the fee_limit for server-submitted transactions (SYS-510).
+1. G1: default and bounds of the confirmation timeout (SYS-507; R2 since D28).
+2. G2: bound or default of the fee_limit for server-submitted transactions (SYS-510; R2 since D28).
 3. G3: challenge lifetime used for expires (SYS-106).
 4. G4: sponsorship Energy margin, Bandwidth cap and sponsorship minimum are not in SYS-006 (D23, D24).
 5. G5: unit (number of activations or TRX) and period of the activation budget (SYS-517); activation method D18; release of sponsorship and activation D19.
 6. G6: rate limit values (SYS-806, SYS-518).
-7. G7: client validity-window policy: which expiry values are acceptable (SYS-304).
+7. G7: RESOLVED 15 Dec 2026 by D26: client validity-window policy (SYS-304).
 8. G8: whether the client may approve Permit2 by default, and the approval amount (SYS-322).
 9. G9: SYS-006 does not list the authorization token domain (SYS-405) or the challenge binding secret (SYS-111). The SDK under test also takes a server callback that names the payer expected for a hash credential; no requirement covers it.
+
+# 21. Appendix
+
+Baseline
+
+The following SHA-256 digests identify the exact plain-text drafts reviewed. base is the text published on 8 December 2026 (expires 11 June 2027), reviewed on 14 December 2026. charge is the TRON charge draft, draft-tron-charge-00 dated 24 November 2026 (expires 27 May 2027), pinned on 16 December 2026 as the reference spec for the method, after the §6 reorder of D27 (the text before D27 had SHA-256 `e656fc41cbc6973d3241159cbd5c1c2d764ff69322dc09573635fc52a76a4124`). evm-charge and intent-charge are the texts published on 24 November 2026 (expire 28 May 2027), reviewed on 24 November 2026.
+
+| Spec key | Published text | SHA-256 |
+|---|---|---|
+| base | [draft-httpauth-payment-01](https://paymentauth.org/draft-httpauth-payment-01.txt), local copy `reference/published/draft-httpauth-payment-01_2026-12-08.txt` | `37d4b124054a8fe718143951bae5f2165d8ac863bfa9cc19bbf53aad65d21c6b` |
+| charge | draft-tron-charge-00, local copy `draft-tron-charge.txt` (project-authored) | `84f9e26ed9c9ba8b9910ed75e1cd7f06453a82ed1d3cf9fe1f1942421ed57865` |
+| evm-charge | [draft-evm-charge-00](https://paymentauth.org/draft-evm-charge-00.txt), upstream method that charge adapts | `35794b26edbb2420e52e58b4d03063ab356e02bb909af0fc885d125b4ea5b351` |
+| intent-charge | [draft-payment-intent-charge-00](https://paymentauth.org/draft-payment-intent-charge-00.txt), inherited through charge §1.5 | `febf701b839ac7beb7c4a22df9e7895b91e9977c0215b814c98c6987cb28304e` |
+
+- Historical source IDs refer to `base-httpauth-payment.md` (9 Sep 2026, aligned with the 8 Dec 2026 base text on 14 Dec 2026) and `evm-charge.md` (2 Nov 2026). Section 19 also maps clauses reviewed directly against the pinned texts.
+- Re-pin of base, 14 Dec 2026: the previous pin was the 24 Nov 2026 text (SHA-256 `bd19104ef4a4fe40e028c20d0c51170e0470cf14e3102a0e526b0bc287a81827`), which was not archived and could not be compared directly. Against the 8 Dec 2026 text, the requirements already reflected every clause except base §4.2 "valid credential, but resource no longer exists", now SYS-128. The HMAC layout and vectors (§5.1.2.1.1–5.1.2.1.1.1) are unchanged since the 5 Oct 2026 text.
+- Re-pin of charge, 16 Dec 2026: `charge §` references previously cited draft-evm-charge-00 and now cite draft-tron-charge-00; the earlier `tron-charge §` references are folded into `charge §`. Sections 1–10 of the TRON draft adapt the EVM method with the same numbering, plus §1.6, §4.2.4 and §10.9; §11 defines TRON resource sponsorship; §§12–13 (IANA, references) were §§11–12 in the EVM draft. Step numbers in §6.2–6.4 differ, because the TRON draft moves submission, receipt and event checks into §7. EVM-xxx source IDs still refer to the EVM draft.
+- session = `draft-evm-session-00` (11 Nov 2026, expires 15 May 2027) -> `evm-session.md` (SES-xxx)
+- sdk    = mpp.dev "Custom payment methods" page, First-party SDK section and Gotchas (read 12 Nov 2026)
+
+Field guide
+- Spec: section in a document named in Baseline. "project" = no spec clause; decided for this SDK.
+- Level: MUST / SHOULD / MAY as in the spec (RFC 2119). Combined values mean the clause has several parts.
+  "(project)" marks a level assigned by this project because the source is not normative.
+- Role: Client (SDK client), Server (SDK server), Both, SDK (package as a whole), Contract (channel escrow contract)
+- Verification: verification level(s), ST / SIT / CT as defined above; ST/SIT = both
+- Implementer: which software makes the requirement true. mppx = handled by the `mppx` library (confirm with a
+  conformance check once the method is plugged in, do not re-implement); sdk = code of the TRON MPP SDK; contract =
+  channel escrow contract; app = the application or deployment embedding the SDK (the SDK at most exposes a hook or
+  documents it). Combined values = shared, first one leads. The mppx assignments come from the mpp.dev documentation
+  (read 12 Nov 2026), not from the library source; confirm them when implementation starts.
+- Release: R1 = charge intent with permit2, transaction and hash, plus everything both intents share; R2 = session
+  intent (Permit2 or client-paid funding); R3 = EIP-3009 token authorization, pending decision D4. R2/R3 = the
+  requirement has a part in each.
+- Source: BASE/EVM/SES requirements merged into this one; "direct (see Spec)" = direct upstream clause with no local extraction ID, "-" = TRON- or SDK-specific
+- TRON: same = upstream text applies as written, adapt = adapted to TRON, review = open design decision (see Note and
+  the open decisions table), new = added for TRON or the SDK
+- Status: open | n/a (give reason) | doc (covered by at least one test case)
+- Note: TRON adaptation detail or open question (optional)

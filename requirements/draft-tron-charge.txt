@@ -2,9 +2,10 @@
 
 
 
-Internet-Draft                                        TRON MPP Taskforce
-Intended status: Informational                                  TRON DAO
-Expires: 27 May 2027                                    24 November 2026
+Internet-Draft                                                 A. Ahmed
+Intended status: Informational                                M. Cedeño
+Expires: 27 May 2027                                           TRON DAO
+                                                       28 December 2026
 
 
            TRON Charge Intent for HTTP Payment Authentication
@@ -1190,18 +1191,17 @@ Table of Contents
 
    1.  Decode the base64url credential and parse the JSON.
 
-   2.  Verify that payload.type is present and is one of the credential
-       types accepted for the challenge.
-
-   3.  Verify the challenge binding per [I-D.httpauth-payment]: the
+   2.  Verify the challenge binding per [I-D.httpauth-payment]: the
        challenge id proves that the server issued the challenge and
        that no echoed field (credential.challenge) differs from what
        was issued.  A server MAY do this statelessly, by recomputing an
        HMAC over the echoed parameters, or by looking up a stored
        challenge.  If the binding does not verify, reject the request.
 
-   4.  Verify that the challenge has not expired and has not already
-       been consumed by an accepted payment (Section 8).
+   3.  Verify that the challenge has not expired.
+
+   4.  Verify that payload.type is present and is one of the credential
+       types accepted for the challenge.
 
    5.  If the challenge includes splits and payload.type is not
        "permit2", reject the request.  (Only Permit2 supports atomic
@@ -1216,6 +1216,18 @@ Table of Contents
        *  For type="transaction": see Section 6.3.
 
        *  For type="hash": see Section 6.4.
+
+   Steps 4 and 5 read values from the challenge (the accepted
+   credential types and splits), so they run only after step 2 has
+   authenticated it.  A credential with several faults is therefore
+   rejected for the earliest failing step.
+
+   Replay protection (Section 8) uses a proof token that depends on
+   payload.type, so it is checked after steps 4 and 5.  The atomic
+   reservation of the challenge id and the proof token happens before
+   any settlement side effect.  A server MAY reject an already
+   consumed challenge id before that reservation, but only after
+   step 5.
 
    Verification reads from the network but MUST NOT write to it.
    Network writes (submission, broadcast, delegation, activation) are
@@ -2385,22 +2397,16 @@ Appendix C.  Open Issues
         known to implement transferWithAuthorization.  The type may be
         removed from this method or kept for future tokens.
 
-   5.   Witness type string: the text rendering of [I-D.evm-charge]
-        shows a space after the comma in "bytes32 challengeHash,
-        string externalId", which TIP-712 and EIP-712 type encoding do
-        not allow.  The string in Section 5.2.3 omits it.  Both methods
-        should use the same string.
-
-   6.   spender: [I-D.evm-charge] does not carry the Permit2 spender in
+   5.   spender: [I-D.evm-charge] does not carry the Permit2 spender in
         the challenge, although the Permit2 signature commits to it.
         This document adds methodDetails.spender; the EVM method
         should be aligned.
 
-   7.   Permit2 deployments: the listed addresses need verified source
+   6.   Permit2 deployments: the listed addresses need verified source
         code; the two deployments are functionally identical but not
         byte-identical.
 
-   8.   Resource sponsorship: field name and shape (boolean or an
+   7.   Resource sponsorship: field name and shape (boolean or an
         object with limits); delegation from the server's own stake
         versus a resource rental provider; activation by
         AccountCreateContract only, or also by TRX transfer.
